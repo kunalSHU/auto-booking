@@ -8,10 +8,6 @@ const db = require('../db');
 const { getGeminiBulkEstimates } = require('./geminiEstimator');
 const { getMockBulkEstimates } = require('./mockEstimator');
 
-// Track concurrent estimation jobs per vehicle to prevent duplicate requests
-// Key: vehicleId, Value: Promise of the estimation job
-const activeEstimationJobs = new Map();
-
 // Track rate limiting to add longer cooldowns after 429 errors
 let lastRateLimitTime = null;
 const RATE_LIMIT_COOLDOWN_MS = 1000; // 2 seconds cooldown after hitting 429
@@ -203,113 +199,107 @@ async function saveEstimates(vehicleId, serviceMap, aiResults, method) {
 }
 
 /**
- * Get all estimates for a vehicle (for displaying to user)
+ * Get universal prices for a vehicle without consulting the master estimate list.
  */
-async function getVehicleEstimates(vehicleId) {
+async function getUniversalPricesForVehicle(vehicleId) {
   try {
-    const estimates = await db.any(
-      `SELECT s.name, se.price_min, se.price_max, se.total_price, se.estimation_status
-       FROM "ServiceEstimates" se
-       JOIN "Services" s ON se.service_id = s.service_id
-       WHERE se.vehicle_id = $1 AND se.region = $2
-       ORDER BY s.name ASC`,
+    const prices = await db.any(
+      `WITH vehicle_categories AS (
+         SELECT DISTINCT m.category
+         FROM "Vehicles" v
+         JOIN "UniversalVehicleTypeMappings" m
+           ON LOWER(BTRIM(m.make)) = LOWER(BTRIM(v.make))
+          AND LOWER(BTRIM(m.model)) = LOWER(BTRIM(v.model))
+         WHERE v.vehicle_id = $1
+       ),
+       matched_specific_prices AS (
+         SELECT p.universal_price_id,
+                p.service_name,
+                COUNT(DISTINCT vc.category) AS matched_category_count
+         FROM "UniversalServicePrices" p
+         JOIN "UniversalServicePriceVehicleTypes" pvt
+           ON pvt.universal_price_id = p.universal_price_id
+         JOIN vehicle_categories vc ON vc.category = pvt.vehicle_category
+         WHERE p.region = $2
+         GROUP BY p.universal_price_id, p.service_name
+       ),
+       unique_specific_prices AS (
+         SELECT service_name, MIN(universal_price_id) AS universal_price_id
+         FROM matched_specific_prices
+         GROUP BY service_name
+         HAVING COUNT(*) = 1
+            AND MAX(matched_category_count) = (SELECT COUNT(*) FROM vehicle_categories)
+       )
+       SELECT services.service_name AS name,
+              CASE
+                WHEN specific.universal_price_id IS NOT NULL THEN
+                  COALESCE(
+                    NULLIF(BTRIM(specific.total_price), ''),
+                    NULLIF(BTRIM(specific.recommended_price), '')
+                  )
+                ELSE
+                  COALESCE(
+                    NULLIF(BTRIM(any_price.total_price), ''),
+                    NULLIF(BTRIM(any_price.recommended_price), '')
+                  )
+              END AS display_price
+       FROM (
+         SELECT DISTINCT service_name
+         FROM "UniversalServicePrices"
+         WHERE region = $2
+       ) services
+       LEFT JOIN unique_specific_prices usp
+         ON usp.service_name = services.service_name
+       LEFT JOIN "UniversalServicePrices" specific
+         ON specific.universal_price_id = usp.universal_price_id
+       LEFT JOIN LATERAL (
+         SELECT p.total_price, p.recommended_price
+         FROM "UniversalServicePrices" p
+         WHERE p.service_name = services.service_name
+           AND p.vehicle_variation = 'Any'
+           AND p.region = $2
+         LIMIT 1
+       ) any_price ON TRUE
+       ORDER BY services.service_name ASC`,
       [vehicleId, CONFIG.REGION]
     );
 
     const result = {};
-    estimates.forEach(e => {
-      result[e.name] = {
-        min: e.price_min,
-        max: e.price_max,
-        total: e.total_price,
-        status: e.estimation_status,
-      };
+    prices.forEach(price => {
+      const displayPrice = price.display_price && price.display_price.toLowerCase() !== 'custom quote'
+        ? price.display_price
+        : null;
+      result[price.name] = displayPrice;
     });
 
     return result;
   } catch (err) {
-    console.error(`Error getting vehicle estimates: ${err.message}`);
+    console.error(`Error getting universal vehicle prices: ${err.message}`);
     throw err;
   }
 }
 
 /**
- * Main real-time estimation flow
- * Called from /api/services/estimate endpoint
- *
- * Prevents concurrent duplicate jobs: if a job for this vehicle is already running,
- * subsequent requests will wait for it to complete instead of starting a new one.
- *
- * Fetches fresh batches each time to prevent skipped services.
+ * Get the service catalog defined by the universal price sheet.
  */
-async function estimateForVehicleRealtime(vehicleId, year, make, model, trim) {
-  // Check if a job is already running for this vehicle
-  if (activeEstimationJobs.has(vehicleId)) {
-    console.log(`⏳ [REALTIME] Job already running for vehicle ${vehicleId}, waiting for existing job...`);
-    return await activeEstimationJobs.get(vehicleId);
+async function getUniversalServices() {
+  try {
+    return await db.any(
+      `SELECT MIN(universal_price_id) AS id,
+              service_category AS cat,
+              service_name AS name,
+              ''::text AS "desc",
+              ''::text AS time
+       FROM "UniversalServicePrices"
+       WHERE region = $1
+       GROUP BY service_category, service_name
+       ORDER BY MIN(universal_price_id)`,
+      [CONFIG.REGION]
+    );
+  } catch (err) {
+    console.error(`Error getting universal service list: ${err.message}`);
+    throw err;
   }
-
-  // Create the estimation job
-  const jobPromise = (async () => {
-    try {
-      console.log(`🚀 [REALTIME] Starting estimation for vehicle ${vehicleId} (${year} ${make} ${model} ${trim})`);
-
-      const newEstimates = [];
-      let batchNum = 0;
-      let totalProcessed = 0;
-
-      // Keep fetching next batch until none left
-      while (true) {
-        // Fetch fresh batch from DB
-        const batch = await getNextMissingServicesBatch(vehicleId);
-
-        if (batch.length === 0) {
-          console.log(`✅ [REALTIME] All services estimated for vehicle ${vehicleId}`);
-          break;
-        }
-
-        batchNum++;
-        totalProcessed += batch.length;
-        console.log(`📋 [REALTIME] Batch ${batchNum}: Found ${batch.length} missing services (total processed: ${totalProcessed})`);
-
-        // Create service name to ID map for this batch
-        const serviceMap = {};
-        batch.forEach(s => {
-          serviceMap[s.name.toLowerCase()] = s.service_id;
-        });
-
-        const serviceNames = batch.map(s => s.name);
-        const aiResults = await estimateWithAI(year, make, model, trim, serviceNames, batchNum, '?', vehicleId, 'realtime');
-
-        if (aiResults) {
-          const savedCount = await saveEstimates(vehicleId, serviceMap, aiResults, 'realtime');
-          newEstimates.push(...aiResults);
-          console.log(`💾 [REALTIME] Batch ${batchNum}: Saved ${savedCount}/${batch.length} estimates`);
-        } else {
-          console.error(`⚠️  [REALTIME] Batch ${batchNum}: Failed to get AI results, skipping batch`);
-        }
-
-        // Rate limiting between batches (short delay)
-        await new Promise(r => setTimeout(r, 1000));
-      }
-
-      const estimates = await getVehicleEstimates(vehicleId);
-      console.log(`✅ [REALTIME] Estimation complete for vehicle ${vehicleId}. Processed ${totalProcessed} services in ${batchNum} batch(es)`);
-
-      return { estimates, newEstimates };
-    } catch (err) {
-      console.error(`❌ [REALTIME] Error in realtime estimation: ${err.message}`);
-      throw err;
-    } finally {
-      // Clean up the job tracker when done
-      activeEstimationJobs.delete(vehicleId);
-    }
-  })();
-
-  // Store the job promise so concurrent requests can await it
-  activeEstimationJobs.set(vehicleId, jobPromise);
-
-  return jobPromise;
 }
 
 /**
@@ -366,8 +356,8 @@ async function estimateForVehicleOvernight(vehicleId, year, make, model, trim) {
 }
 
 module.exports = {
-  estimateForVehicleRealtime,
   estimateForVehicleOvernight,
-  getVehicleEstimates,
+  getUniversalPricesForVehicle,
+  getUniversalServices,
   CONFIG,
 };

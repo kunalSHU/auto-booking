@@ -1,7 +1,10 @@
 const db = require('../db');
 const express = require('express');
 const router = express.Router();
-const { estimateForVehicleRealtime } = require('../utils/estimationService');
+const {
+  getUniversalPricesForVehicle,
+  getUniversalServices,
+} = require('../utils/estimationService');
 
 // Helper function to get or create a vehicle and return vehicle_id
 const getOrCreateVehicle = async (vehicle) => {
@@ -41,36 +44,18 @@ const getOrCreateVehicle = async (vehicle) => {
   }
 };
 
-// Service name mapping: frontend display names to database service names
-const serviceNameMap = {
-  'Oil & Filter Change': 'Oil Change',
-  'Tire Rotation': 'Tire Rotation',
-  'Fluid Top-up': 'Power Steering Fluid Top-Up',
-  'Battery Check & Service': 'Battery Replacement',
-  'Air Filter Replacement': 'Air Filter Replacement',
-  'Computer Diagnostic Scan': 'Computer Diagnostic Scan',
-  'Brake Inspection': 'Brake Service',
-  'Engine Inspection': 'Engine Inspection',
-  'Transmission Check': 'Transmission Fluid Change',
-  'Suspension Inspection': 'Suspension Inspection',
-  'Engine Performance Tuning': 'Engine Performance Tuning',
-  'Suspension Upgrade': 'Suspension Upgrade',
-  'Brake System Upgrade': 'Brake System Upgrade',
-  'Exhaust System Upgrade': 'Exhaust System Upgrade',
-  'Fuel System Cleaning': 'Fuel System Cleaning',
-  'Custom Wheels Installation': 'Custom Wheels Installation',
-  'Body Kit Installation': 'Body Kit Installation',
-  'Window Tint Application': 'Window Tint Application',
-  'Custom Paint Service': 'Custom Paint Service',
-  'Interior Customization': 'Interior Customization',
-  'Basic Wash & Dry': 'Basic Wash & Dry',
-  'Undercarriage Wash': 'Undercarriage Wash',
-  'Carpet & Mat Cleaning': 'Carpet & Mat Cleaning',
-  'Seat Conditioning': 'Seat Conditioning',
-};
+// GET /api/services/universal - Get the temporary Popular service catalog
+router.get('/universal', async (req, res) => {
+  try {
+    const services = await getUniversalServices();
+    res.json({ services });
+  } catch (error) {
+    console.error('Error fetching universal services:', error);
+    res.status(500).json({ error: 'Failed to fetch universal services' });
+  }
+});
 
-// POST /api/services/estimate - Get price estimates (real-time estimation)
-// Checks for missing estimates and triggers AI estimation for only those services
+// POST /api/services/estimate - Return universal prices for a vehicle
 router.post('/estimate', async (req, res) => {
   const { vehicle } = req.body;
 
@@ -84,25 +69,12 @@ router.post('/estimate', async (req, res) => {
     const vehicleId = await getOrCreateVehicle(vehicle);
     console.log(`✅ Vehicle ID: ${vehicleId}`);
 
-    // Step 2: Start estimation (runs in background for missing services)
-    const { estimates } = await estimateForVehicleRealtime(
-      vehicleId,
-      vehicle.year,
-      vehicle.make,
-      vehicle.model,
-      vehicle.trim || ''
-    );
-
-    // Step 3: Format response
-    const formattedEstimates = {};
-    for (const [serviceName, data] of Object.entries(estimates)) {
-      formattedEstimates[serviceName] = `$${Math.round(data.min)}-${Math.round(data.max)}`;
-    }
+    const estimates = await getUniversalPricesForVehicle(vehicleId);
 
     res.json({
       vehicleId,
-      estimates: formattedEstimates,
-      source: 'real-time-estimation',
+      estimates,
+      source: 'universal',
     });
   } catch (error) {
     console.error('❌ Error in estimate endpoint:', error);
@@ -193,4 +165,3 @@ router.get('category/:category', async (req, res, next) => {
 
 module.exports = router;
 
-/* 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 */

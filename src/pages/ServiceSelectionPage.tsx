@@ -61,10 +61,10 @@ const ServiceSelectionPage: React.FC<ServiceSelectionPageProps> = ({ onCartClick
 
   // Data State
   const [services, setServices] = useState<ServiceData[]>([]);
-  const [categories, setCategories] = useState<string[]>(['Promo']);
+  const [categories, setCategories] = useState<string[]>(['Popular']);
   
   // UI State
-  const [activeCat, setActiveCat] = useState('Promo');
+  const [activeCat, setActiveCat] = useState('Popular');
   const [searchTerm, setSearchTerm] = useState('');
   const [isCartOpen, setIsCartOpen] = useState(false);
   const [isFloatingCartDismissed, setIsFloatingCartDismissed] = useState(false);
@@ -77,21 +77,19 @@ const ServiceSelectionPage: React.FC<ServiceSelectionPageProps> = ({ onCartClick
   const [isHcOpen, setIsHcOpen] = useState(false);
 
   // Estimates state
-  const [estimatingIndex, setEstimatingIndex] = useState<number | null>(null);
-  const [vehicleId, setVehicleId] = useState<number | null>(null);
   const [estimates, setEstimates] = useState<Record<string, string>>({});
-  const hasTriggeredInitial = React.useRef(false);
+  const [pricesLoading, setPricesLoading] = useState(false);
 
   // 1. Fetch all services on load
   useEffect(() => {
     const fetchServices = async () => {
       try {
-        const response = await apiClient.get('/api/services');
+        const response = await apiClient.get('/api/services/universal');
         const data = response.data;
         if (data.services) {
           setServices(data.services);
-          const dynamicCats = ['All', 'Promo', ...Array.from(new Set(data.services.map((s: any) => s.cat)))];
-          setCategories(dynamicCats as string[]);
+          setCategories(Array.from(new Set(data.services.map((s: ServiceData) => s.cat))));
+          setActiveCat('Popular');
         }
       } catch (error) {
         console.error('Error loading services:', error);
@@ -100,11 +98,13 @@ const ServiceSelectionPage: React.FC<ServiceSelectionPageProps> = ({ onCartClick
     fetchServices();
   }, []);
 
-  // 2. Initial Trigger & Progressive Polling
-  // The backend now handles the entire bulk research in the background.
-  // We just poll the DB to see new results as they arrive.
+  // 2. Load universal prices for the selected vehicle.
   useEffect(() => {
     if (!vehicle || services.length === 0) return;
+
+    let active = true;
+    setEstimates({});
+    setPricesLoading(true);
 
     const syncEstimates = async () => {
       try {
@@ -116,70 +116,33 @@ const ServiceSelectionPage: React.FC<ServiceSelectionPageProps> = ({ onCartClick
             year: vehicle.year,
             trim: vehicle.trim || '',
           },
-          serviceTitle: services[0].name, // Trigger for the vehicle
         });
 
         const data = response.data;
 
-        if (data.estimates) {
-          setEstimates(prev => ({ ...prev, ...data.estimates }));
+        if (active) {
+          const prices: Record<string, string> = {};
+          services.forEach(service => {
+            prices[service.name] = data.estimates?.[service.name] || 'Contact us';
+          });
+          setEstimates(prices);
         }
-        if (data.vehicleId) setVehicleId(data.vehicleId);
-
       } catch (err) {
-        console.error('Polling error:', err);
+        console.error('Universal price lookup failed:', err);
+        if (active) {
+          setEstimates(Object.fromEntries(services.map(service => [service.name, 'Contact us'])));
+        }
+      } finally {
+        if (active) setPricesLoading(false);
       }
     };
 
-    // Initial trigger
-    if (!hasTriggeredInitial.current) {
-      hasTriggeredInitial.current = true;
-      syncEstimates();
-    }
+    syncEstimates();
 
-    // Progressive Polling every 3 seconds to get background results
-    const pollInterval = setInterval(() => {
-      const missingCount = services.filter(s => {
-        const status = estimates[s.name];
-        return !status || (!status.startsWith('$') && status !== 'Quote at service');
-      }).length;
-
-      if (missingCount > 0) {
-        syncEstimates();
-      } else {
-        clearInterval(pollInterval);
-      }
-    }, 3000);
-
-    return () => clearInterval(pollInterval);
-  }, [vehicle, services, estimates]);
-
-  const handleGetEstimate = async (serviceName: string, index: number) => {
-    // Manual re-trigger for a single service if needed
-    setEstimatingIndex(index);
-    setEstimates(prev => ({ ...prev, [serviceName]: 'Gathering data...' }));
-    
-    try {
-      const response = await apiClient.post('/api/services/estimate', {
-        vehicle: {
-          vin: vehicle!.vin,
-          make: vehicle!.make,
-          model: vehicle!.model,
-          year: vehicle!.year,
-          trim: vehicle!.trim || '',
-        },
-        serviceTitle: serviceName,
-      });
-      const data = response.data;
-      if (data.estimate) {
-        setEstimates(prev => ({ ...prev, [serviceName]: data.estimate }));
-      }
-    } catch (e) {
-      setEstimates(prev => ({ ...prev, [serviceName]: 'Quote at service' }));
-    } finally {
-      setEstimatingIndex(null);
-    }
-  };
+    return () => {
+      active = false;
+    };
+  }, [vehicle, services]);
 
   // Get current cart status for each service
   const currentVehicleKey = vehicle ? (vehicle.vin || `${vehicle.make}-${vehicle.model}-${vehicle.year}`) : '';
@@ -346,7 +309,7 @@ const ServiceSelectionPage: React.FC<ServiceSelectionPageProps> = ({ onCartClick
             services: [],
             totalPrice: 0
           }),
-          services: [...cartServices, { title: svc.name, price: svc.price || 'Quote', desc: svc.desc }]
+          services: [...cartServices, { title: svc.name, price: estimates[svc.name] || 'Contact us', desc: svc.desc }]
         };
         if (vehicleCartItem) {
           updateCartItem(vehicleCartItem.id, newItem);
@@ -517,11 +480,13 @@ const ServiceSelectionPage: React.FC<ServiceSelectionPageProps> = ({ onCartClick
                     <span className="svc-cat">{svc.cat}</span>
                     {svc.time && <span className="svc-time">{svc.time}</span>}
                     {hasQs && <span className="svc-has-qs">Intake form</span>}
-                    {estimates[svc.name] && (
+                    {estimates[svc.name] ? (
                       <span className="svc-cat" style={{ background: 'var(--color-success-bg)', color: 'var(--color-success)' }}>
                         {estimates[svc.name]}
                       </span>
-                    )}
+                    ) : pricesLoading ? (
+                      <span className="svc-cat">Loading price...</span>
+                    ) : null}
                   </div>
                   {svc.desc && <div className="svc-desc">{svc.desc}</div>}
                 </div>
@@ -532,15 +497,6 @@ const ServiceSelectionPage: React.FC<ServiceSelectionPageProps> = ({ onCartClick
                   >
                     {inCart ? '✓' : '+'}
                   </button>
-                  {!estimates[svc.name] && !inCart && (
-                    <button 
-                      onClick={(e) => { e.stopPropagation(); handleGetEstimate(svc.name, svc.id); }}
-                      disabled={estimatingIndex !== null}
-                      style={{ fontSize: '10px', textDecoration: 'underline', background: 'none', border: 'none', cursor: 'pointer', color: 'var(--color-neutral-400)' }}
-                    >
-                      {estimatingIndex === svc.id ? 'Loading...' : 'Get Estimate'}
-                    </button>
-                  )}
                 </div>
               </div>
             );

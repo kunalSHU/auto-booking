@@ -11,6 +11,19 @@
 # production
 /build
 
+Ford_batches
+Volkswagen_batches
+Kia_batches
+Lexus_batches
+BMW_batches
+Chevrolet_batches
+Hyundai_batches
+Mazda_batches
+Mercedes-Benz_batches
+Nissan_batches
+Nissan_retry_batches
+Audi_batches
+
 # misc
 .DS_Store
 .env

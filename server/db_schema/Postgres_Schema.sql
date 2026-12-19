@@ -82,6 +82,31 @@ CREATE TABLE "ServiceEstimates" (
   CONSTRAINT unique_service_estimate UNIQUE (vehicle_id, service_id, region)
 );
 
+CREATE TABLE "UniversalServicePrices" (
+  "universal_price_id" SERIAL PRIMARY KEY,
+  "service_category" varchar NOT NULL,
+  "service_name" varchar NOT NULL,
+  "vehicle_variation" varchar NOT NULL,
+  "region" varchar NOT NULL DEFAULT 'Ontario, Canada',
+  "recommended_price" text,
+  "parts_price" text,
+  "total_price" text,
+  CONSTRAINT unique_universal_service_price UNIQUE ("service_name", "vehicle_variation", "region")
+);
+
+CREATE TABLE "UniversalVehicleTypeMappings" (
+  "make" varchar NOT NULL,
+  "model" varchar NOT NULL,
+  "category" varchar NOT NULL,
+  CONSTRAINT unique_universal_vehicle_type_mapping UNIQUE ("make", "model", "category")
+);
+
+CREATE TABLE "UniversalServicePriceVehicleTypes" (
+  "universal_price_id" int NOT NULL REFERENCES "UniversalServicePrices" ("universal_price_id") ON DELETE CASCADE,
+  "vehicle_category" varchar NOT NULL,
+  CONSTRAINT unique_universal_price_vehicle_type UNIQUE ("universal_price_id", "vehicle_category")
+);
+
 CREATE TABLE "EstimationLogs" (
   "log_id" SERIAL PRIMARY KEY,
   "vehicle_id" int NOT NULL,
@@ -94,6 +119,8 @@ CREATE TABLE "EstimationLogs" (
   "retry_count" int DEFAULT 0,
   "created_at" timestamp DEFAULT CURRENT_TIMESTAMP
 );
+
+CREATE TABLE "Bookings" (
   "booking_id" SERIAL PRIMARY KEY,
   "user_id" int,
   "vehicle_id" int,
@@ -143,3 +170,6 @@ CREATE INDEX idx_popup_questions_service ON "PopupQuestions" ("service_id");
 CREATE INDEX idx_popup_answers_question ON "PopupAnswers" ("question_id");
 CREATE INDEX idx_estimation_logs_vehicle ON "EstimationLogs" ("vehicle_id");
 CREATE INDEX idx_estimation_logs_method ON "EstimationLogs" ("estimation_method", "created_at");
+CREATE INDEX idx_universal_service_prices_lookup ON "UniversalServicePrices" (LOWER("service_name"), "region");
+CREATE INDEX idx_universal_vehicle_type_lookup ON "UniversalVehicleTypeMappings" (LOWER("make"), LOWER("model"));
+CREATE INDEX idx_universal_price_vehicle_types_category ON "UniversalServicePriceVehicleTypes" ("vehicle_category");
