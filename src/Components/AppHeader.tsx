@@ -16,7 +16,7 @@ const AppHeader = () => {
       >
         <nav className="nav" role="navigation" aria-label="Booking navigation">
           <a href="/" className="nav-logo" onClick={(e) => { e.preventDefault(); navigate('/'); }}>
-            AUTO <span>VIVO.</span>
+            <img src="/autovivo/logo-web.webp" alt="AutoVivo" />
           </a>
           <a href="/" className="nav-back" onClick={(e) => { e.preventDefault(); navigate('/'); sessionStorage.clear(); }}>
             <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">

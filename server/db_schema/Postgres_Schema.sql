@@ -88,6 +88,7 @@ CREATE TABLE "UniversalServicePrices" (
   "service_name" varchar NOT NULL,
   "vehicle_variation" varchar NOT NULL,
   "region" varchar NOT NULL DEFAULT 'Ontario, Canada',
+  "competitor_price" text,
   "recommended_price" text,
   "parts_price" text,
   "total_price" text,

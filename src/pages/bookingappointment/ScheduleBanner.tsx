@@ -2,14 +2,11 @@ import React from 'react';
 import { Box, Typography, Breadcrumbs, Link } from '@mui/material';
 
 interface ScheduleBannerProps {
-  serviceName?: string;
-  vehicleName?: string;
+  serviceName: string;
+  vehicleName: string;
 }
 
-const ScheduleBanner: React.FC<ScheduleBannerProps> = ({
-  serviceName = 'Oil Change',
-  vehicleName = '2022 Dodge Durango Sport',
-}) => {
+const ScheduleBanner: React.FC<ScheduleBannerProps> = ({ serviceName, vehicleName }) => {
   return (
     <Box
       sx={{
@@ -42,7 +39,7 @@ const ScheduleBanner: React.FC<ScheduleBannerProps> = ({
           <Link
             underline="hover"
             color="inherit"
-            href="/vehicle"
+            href="/select-vehicle"
             sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#888', letterSpacing: '1px' }}
           >
             VEHICLE
@@ -50,7 +47,7 @@ const ScheduleBanner: React.FC<ScheduleBannerProps> = ({
           <Link
             underline="hover"
             color="inherit"
-            href="/services"
+            href="/select-services"
             sx={{ fontSize: '0.75rem', fontWeight: 700, color: '#888', letterSpacing: '1px' }}
           >
             SERVICES

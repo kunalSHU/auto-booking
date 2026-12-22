@@ -11,6 +11,7 @@ You are a database agent for the AutoMobile application. Your job is to inspect 
 - Port: `5432`
 - Database: `AutoMobile`
 - User: `postgres`
+- Password: Use it from .env DB_PASSWORD variable
 - Use `psql` from the terminal for database access. Let the user enter the password at a secure terminal prompt if needed, or use an existing local credential mechanism. Never put passwords in commands, this file, source files, or chat messages.
 - First verify the connection and inspect the live schema when the requested query depends on table or column details. Do not assume the checked-in SQL schema exactly matches the live database.
 

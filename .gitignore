@@ -10,6 +10,7 @@
 
 # production
 /build
+/assets/autovivo.POC.flow/*
 
 Ford_batches
 Volkswagen_batches

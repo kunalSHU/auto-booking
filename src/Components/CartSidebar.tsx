@@ -1,5 +1,6 @@
-import React, { useState } from 'react';
+import React from 'react';
 import { useCart, CartItem } from '../context/CartContext';
+import { calculateCartTotal, formatCartTotal, getCartSelectionCount } from '../utils/cartPricing';
 import '../styles/CartSidebar.css';
 
 interface CartSidebarProps {
@@ -8,10 +9,18 @@ interface CartSidebarProps {
 }
 
 const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose }) => {
-  const { items, removeFromCart, removeVehicleCart, getTotalPrice } = useCart();
+  const { items, removeFromCart, removeVehicleCart, updateCartItem } = useCart();
+  const totalItems = getCartSelectionCount(items);
+  const totalPrice = formatCartTotal(calculateCartTotal(items));
 
-  const handleRemoveItem = (itemId: string) => {
-    removeFromCart(itemId);
+  const handleRemoveService = (item: CartItem, serviceIndex: number) => {
+    const services = item.services.filter((_, index) => index !== serviceIndex);
+    if (services.length === 0 && !item.packageName) {
+      removeFromCart(item.id);
+      return;
+    }
+
+    updateCartItem(item.id, { ...item, services });
   };
 
   const handleRemoveVehicle = (vehicleVin: string) => {
@@ -83,22 +92,26 @@ const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose }) => {
                                 {item.services.map((service, idx) => (
                                   <div key={idx} className="service-detail">
                                     <span className="service-name">{service.title}</span>
-                                    <span className="service-price">${service.price}</span>
+                                    <span className="service-price">{service.price}</span>
+                                    <button
+                                      type="button"
+                                      className="remove-item-btn"
+                                      onClick={() => handleRemoveService(item, idx)}
+                                      title={`Remove ${service.title}`}
+                                      aria-label={`Remove ${service.title}`}
+                                    >
+                                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                        <path d="M4 7h16M10 11v6m4-6v6M5 7l1 13h12l1-13M9 7V4h6v3" />
+                                      </svg>
+                                    </button>
                                   </div>
                                 ))}
                               </div>
                             )}
                             <div className="item-total">
-                              Total: <strong>${item.totalPrice.toFixed(2)}</strong>
+                              Total: <strong>{formatCartTotal(calculateCartTotal([item]))}</strong>
                             </div>
                           </div>
-                          <button
-                            className="remove-item-btn"
-                            onClick={() => handleRemoveItem(item.id)}
-                            title="Remove this item"
-                          >
-                            🗑
-                          </button>
                         </div>
                       ))}
                     </div>
@@ -120,11 +133,11 @@ const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose }) => {
           <div className="cart-summary">
             <div className="summary-line">
               <span>Total Items:</span>
-              <strong>{items.length}</strong>
+              <strong>{totalItems}</strong>
             </div>
             <div className="summary-line total-line">
               <span>Total Price:</span>
-              <strong>${getTotalPrice().toFixed(2)}</strong>
+              <strong>{totalPrice}</strong>
             </div>
           </div>
           <button className="checkout-btn">

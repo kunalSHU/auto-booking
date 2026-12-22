@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
     Box, Typography, Stepper, Step, StepLabel, Stack, Paper, Button, StepConnector, stepConnectorClasses
 } from '@mui/material';
@@ -15,7 +15,9 @@ import AppFooter from '../Components/AppFooter';
 import BookingDetails from './bookingappointment/bookingDetails';
 import ScheduleBanner from './bookingappointment/ScheduleBanner'; // Adjust path as needed
 import VehicleInfoCard from './bookingappointment/VehicleInfoCard';
-import { Navigate, useNavigate } from 'react-router-dom';
+import { Navigate } from 'react-router-dom';
+import { useCart } from '../context/CartContext';
+import '../styles/BookingAppointment.css';
 
 const steps = ['DATE & TIME', 'LOCATION', 'DETAILS', 'REVIEW', 'DONE'];
 
@@ -53,6 +55,7 @@ const CustomStepConnector = () => (
 );
 
 const BookingAppointment: React.FC = () => {
+    const { items: cartItems } = useCart();
     const [activeStep, setActiveStep] = useState(0);
     const [selectedDate, setSelectedDate] = useState<Dayjs | null>(null);
     const [selectedTime, setSelectedTime] = useState<string | null>(null);
@@ -61,7 +64,6 @@ const BookingAppointment: React.FC = () => {
         fullName: '', email: '', phoneNumber: '', additionalNotes: '', address: ''
     });
     const [isViewingSummary, setIsViewingSummary] = useState(false);
-    const navigate = useNavigate();
     const handleNext = () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
         setActiveStep((prev) => prev + 1);
@@ -79,18 +81,37 @@ const BookingAppointment: React.FC = () => {
     };
 
     const storedVehicle = sessionStorage.getItem('autovivo_vehicle');
+    const currentVehicleKey = selectedVehicle
+        ? selectedVehicle.vin || `${selectedVehicle.make}-${selectedVehicle.model}-${selectedVehicle.year}`
+        : '';
+    const selectedVehicleCartItem = cartItems.find((item) => {
+        const itemVehicleKey = item.vehicle.vin || `${item.vehicle.make}-${item.vehicle.model}-${item.vehicle.year}`;
+        return currentVehicleKey !== '' && itemVehicleKey === currentVehicleKey;
+    });
+    const selectedServices = [
+        ...(selectedVehicleCartItem?.packageName ? [`${selectedVehicleCartItem.packageName} Package`] : []),
+        ...(selectedVehicleCartItem?.services || []).map((service) => service.title),
+    ];
+    const selectedVehicleImage = selectedVehicleCartItem?.imageBase64 || selectedVehicle?.imageBase64 || null;
+    const serviceSummary = selectedServices.length > 0 ? selectedServices.join(', ') : 'No services selected';
+    const vehicleName = selectedVehicle
+        ? [selectedVehicle.year, selectedVehicle.make, selectedVehicle.model]
+            .filter(Boolean)
+            .join(' ')
+        : 'your vehicle';
+
     useEffect(() => {
         console.log('Stored vehicle from sessionStorage:', storedVehicle);
         if (storedVehicle) {
             const selectedVehicle: string = JSON.parse(storedVehicle);
             setSelectedVehicle(selectedVehicle);
         }   
-    }, []);
+    }, [storedVehicle]);
 
-    // Direct Route Guard: Redirect back to home if no vehicle exists
+    // Require a selected vehicle before the appointment flow.
     if (!storedVehicle || storedVehicle === "") {
         console.log('No vehicle found in sessionStorage. Redirecting to home page.');
-        return <Navigate to="/" replace />;
+        return <Navigate to="/select-vehicle" replace />;
     }
 
     return (
@@ -99,10 +120,10 @@ const BookingAppointment: React.FC = () => {
 
             {/* New Schedule Service Banner Header */}
             {!isViewingSummary && (
-                <Box sx={{ display: { xs: 'none', md: 'block' } }}>
+                <Box sx={{ display: 'block' }}>
                     <ScheduleBanner
-                        serviceName="Oil Change"
-                        vehicleName="2022 Dodge Durango Sport"
+                        serviceName={serviceSummary}
+                        vehicleName={vehicleName}
                     />
                 </Box>
             )}
@@ -115,7 +136,7 @@ const BookingAppointment: React.FC = () => {
                 pt: { xs: 2, md: 6 },
                 pb: 4,
                 px: { xs: 1.5, sm: 4 }
-            }}>
+            }} className="poc-schedule-main">
                 <Stack
                     direction={{ xs: 'column', lg: 'row' }}
                     spacing={4}
@@ -127,12 +148,13 @@ const BookingAppointment: React.FC = () => {
                     <Box sx={{ flex: '2 1 800px', width: '100%', minWidth: { xs: '100%', sm: 320 } }}>
                         {/* Vehicle Info Card */}
                         {!isViewingSummary && (
-                            <VehicleInfoCard year={selectedVehicle?.year} make={selectedVehicle?.make} model={selectedVehicle?.model} trim={selectedVehicle?.trim} color={selectedVehicle?.color} />
+                            <VehicleInfoCard year={selectedVehicle?.year} make={selectedVehicle?.make} model={selectedVehicle?.model} trim={selectedVehicle?.trim} color={selectedVehicle?.color} imageBase64={selectedVehicleImage} />
                         )}
 
                     {/* Main Step Form Card */}
                     <Paper
                         elevation={0}
+                        className="poc-schedule-card"
                         sx={{
                             width: '100%',
                             borderRadius: { xs: '16px', sm: '32px' },
@@ -259,7 +281,7 @@ const BookingAppointment: React.FC = () => {
                                                 )}
 
                                                 {/* Continue Action Button */}
-                                                <Box sx={{ mt: 4, pt: 4, borderTop: '1px solid #f5f5f5', display: 'flex', justifyContent: 'flex-end' }}>
+                                                <Box className="poc-schedule-actions" sx={{ mt: 4, pt: 4, borderTop: '1px solid #f5f5f5', display: 'flex', justifyContent: 'flex-end' }}>
 
                                                     <Button
                                                         disabled={!selectedDate || !selectedTime}
@@ -304,6 +326,7 @@ const BookingAppointment: React.FC = () => {
                             top: 40
                         }}>
                             <BookingDetails
+                                serviceName={serviceSummary}
                                 selectedDate={selectedDate?.format('MMM D, YYYY')}
                                 selectedTime={selectedTime}
                                 selectedContact={userInformation.email}

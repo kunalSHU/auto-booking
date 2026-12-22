@@ -1,4 +1,5 @@
 import React, { createContext, useState, useContext, useEffect, ReactNode } from 'react';
+import { calculateCartTotal, getCartSelectionCount } from '../utils/cartPricing';
 
 export interface VehicleData {
   vin: string;
@@ -39,19 +40,19 @@ interface CartContextType {
 const CartContext = createContext<CartContextType | undefined>(undefined);
 
 export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) => {
-  const [items, setItems] = useState<CartItem[]>([]);
-
-  // Load cart from localStorage on mount
-  useEffect(() => {
+  const [items, setItems] = useState<CartItem[]>(() => {
     const savedCart = localStorage.getItem('cart');
-    if (savedCart) {
-      try {
-        setItems(JSON.parse(savedCart));
-      } catch (error) {
-        console.error('Failed to load cart from localStorage:', error);
-      }
+    if (!savedCart) return [];
+
+    try {
+      const parsedCart: unknown = JSON.parse(savedCart);
+      if (!Array.isArray(parsedCart)) throw new Error('Stored cart is not an array');
+      return parsedCart as CartItem[];
+    } catch (error) {
+      console.error('Failed to load cart from localStorage:', error);
+      return [];
     }
-  }, []);
+  });
 
   // Save cart to localStorage whenever items change
   useEffect(() => {
@@ -103,10 +104,10 @@ export const CartProvider: React.FC<{ children: ReactNode }> = ({ children }) =>
     setItems([]);
   };
 
-  const getTotalItems = () => items.length;
+  const getTotalItems = () => getCartSelectionCount(items);
 
   const getTotalPrice = () => {
-    return items.reduce((total, item) => total + item.totalPrice, 0);
+    return calculateCartTotal(items).min;
   };
 
   return (

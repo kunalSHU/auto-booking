@@ -21,7 +21,6 @@ const AppointmentSummary: React.FC<IProps> = ({ onBack }) => {
     const [otpError, setOtpError] = useState<string | null>(null);
     const [otpLoading, setOtpLoading] = useState(false);
     const [resendTimer, setResendTimer] = useState(0);
-    const [tempAppointment, setTempAppointment] = useState<any>(null);
 
     // Manages the 60s resend timer
     useEffect(() => {
@@ -70,6 +69,7 @@ const AppointmentSummary: React.FC<IProps> = ({ onBack }) => {
     const handleVerifyOtpSubmit = async () => {
         if (resendTimer > 0) return;
         setOtpError(null);
+        setOtpLoading(true);
         try {
             // await generateOtp({ email: searchEmail });
 
@@ -89,6 +89,8 @@ const AppointmentSummary: React.FC<IProps> = ({ onBack }) => {
             setResendTimer(60);
         } catch (err: any) {
             setOtpError("Failed to resend code. Please try again.");
+        } finally {
+            setOtpLoading(false);
         }
     };
 

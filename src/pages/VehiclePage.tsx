@@ -1,9 +1,10 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import { useNavigate } from "react-router-dom";
 import { useCart } from '../context/CartContext';
 import '../styles/VehiclePage.css';
 import AppFooter from "../Components/AppFooter";
 import apiClient from "../apiServer/api";
+import { getCartSelectionCount } from '../utils/cartPricing';
 
 interface VehicleOption {
     make: string;
@@ -16,18 +17,50 @@ interface VehiclePageProps {
     onCartClick?: () => void;
 }
 
+interface VehicleFormData {
+    vin: string;
+    make: string;
+    model: string;
+    trim: string;
+    year: string;
+    location: string;
+}
+
+interface VehicleLookupResponse {
+    vehicle: {
+        vin?: string;
+        make: string;
+        model: string;
+        trim: string;
+        year: string | number;
+    };
+    imageBase64: string | null;
+}
+
+interface VehicleLookupEntry {
+    signature: string;
+    promise: Promise<VehicleLookupResponse>;
+    result?: VehicleLookupResponse;
+}
+
 const LOCATIONS = [
-    { id: 'loc-scarborough', name: 'Scarborough', region: 'Durham Region East', icon: '🏙️', tag: 'Same-day available' },
-    { id: 'loc-pickering', name: 'Pickering', region: 'Durham Region', icon: '🌊', tag: 'Same-day available' },
-    { id: 'loc-ajax', name: 'Ajax', region: 'Durham Region West', icon: '🏘️', tag: 'Same-day available' },
+    { id: 'loc-scarborough', name: 'Scarborough', tag: 'Same-day available' },
+    { id: 'loc-pickering', name: 'Pickering', tag: 'Same-day available' },
+    { id: 'loc-ajax', name: 'Ajax', tag: 'Same-day available' },
 ];
+
+const getVehicleSignature = (vehicle: VehicleFormData) =>
+    [vehicle.vin, vehicle.year, vehicle.make, vehicle.model, vehicle.trim].join('|');
+
+const requestVehicleDetails = (vehicle: VehicleFormData) =>
+    apiClient.post<VehicleLookupResponse>('/api/vehicle', vehicle).then(response => response.data);
 
 const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
     const navigate = useNavigate();
     const { items } = useCart();
 
     // Form State
-    const [vehicleData, setVehicleData] = useState({
+    const [vehicleData, setVehicleData] = useState<VehicleFormData>({
         vin: "",
         make: "",
         model: "",
@@ -35,30 +68,60 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
         year: "",
         location: "",
     });
+    const vehicleLookupRef = useRef<VehicleLookupEntry | null>(null);
+    const [vehicleImage, setVehicleImage] = useState<{ signature: string; value: string | null } | null>(null);
 
     // To prevent clearing fields when auto-filling from VIN
     const isAutoFilling = React.useRef(false);
 
     // UI State
-    const [isVinOpen, setIsVinOpen] = useState(false);
+    const [vehicleEntryMode, setVehicleEntryMode] = useState<'ymm' | 'vin'>(() =>
+        new URLSearchParams(window.location.search).get('id') === 'vin' ? 'vin' : 'ymm'
+    );
     const [isVinTooltipOpen, setIsVinTooltipOpen] = useState(false);
     const [isCartDismissed, setIsCartDismissed] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
     const [isDecoding, setIsDecoding] = useState(false);
-    const [decodeResult, setDecodeResult] = useState<'success' | 'partial' | 'none'>('none');
+    const [decodeResult, setDecodeResult] = useState<'success' | 'partial' | 'unrecognized' | 'none'>('none');
 
     // Data State
+    const [years, setYears] = useState<number[]>([]);
     const [makes, setMakes] = useState<VehicleOption[]>([]);
     const [models, setModels] = useState<VehicleOption[]>([]);
     const [trims, setTrims] = useState<VehicleOption[]>([]);
 
+    const [loadingYears, setLoadingYears] = useState(false);
     const [loadingMakes, setLoadingMakes] = useState(false);
     const [loadingModels, setLoadingModels] = useState(false);
     const [loadingTrims, setLoadingTrims] = useState(false);
 
-    const startYear = 1990;
-    const currentYear = new Date().getFullYear();
-    const years = Array.from({ length: currentYear - startYear + 1 }, (_, i) => currentYear - i);
+    const isVehicleComplete = Boolean(
+        vehicleData.year &&
+        vehicleData.make &&
+        vehicleData.model &&
+        !loadingTrims &&
+        (trims.length === 0 || vehicleData.trim)
+    );
+    const vehicleSignature = getVehicleSignature(vehicleData);
+    const selectedVehicleImage = vehicleImage?.signature === vehicleSignature ? vehicleImage.value : null;
+
+    useEffect(() => {
+        let active = true;
+        const fetchYears = async () => {
+            setLoadingYears(true);
+            try {
+                const response = await apiClient.get<number[]>('/api/vehicle');
+                if (active) setYears(response.data);
+            } catch (error) {
+                console.error("Error fetching vehicle years:", error);
+                if (active) setYears([]);
+            } finally {
+                if (active) setLoadingYears(false);
+            }
+        };
+        fetchYears();
+        return () => { active = false; };
+    }, []);
 
     // Fetch Makes when Year changes
     useEffect(() => {
@@ -94,7 +157,9 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
         const fetchModels = async () => {
             setLoadingModels(true);
             try {
-                const response = await apiClient.get<VehicleOption[]>(`/api/vehicle?year=${vehicleData.year}&make=${vehicleData.make}`);
+                const response = await apiClient.get<VehicleOption[]>(
+                    `/api/vehicle?year=${vehicleData.year}&make=${encodeURIComponent(vehicleData.make)}`
+                );
                 setModels(response.data);
 
                 if (!isAutoFilling.current) {
@@ -119,7 +184,9 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
         const fetchTrims = async () => {
             setLoadingTrims(true);
             try {
-                const response = await apiClient.get(`/api/vehicle?year=${vehicleData.year}&make=${vehicleData.make}&model=${vehicleData.model}`);
+                const response = await apiClient.get<VehicleOption[]>(
+                    `/api/vehicle?year=${vehicleData.year}&make=${encodeURIComponent(vehicleData.make)}&model=${encodeURIComponent(vehicleData.model)}`
+                );
                 const data = response.data;
                 setTrims(Array.isArray(data) ? data : [data]);
 
@@ -135,6 +202,57 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
         fetchTrims();
     }, [vehicleData.year, vehicleData.make, vehicleData.model]);
 
+    useEffect(() => {
+        if (
+            !isVehicleComplete ||
+            loadingYears ||
+            loadingMakes ||
+            loadingModels ||
+            loadingTrims ||
+            !vehicleData.trim
+        ) return undefined;
+
+        const signature = getVehicleSignature(vehicleData);
+        const existingLookup = vehicleLookupRef.current;
+        if (existingLookup?.signature === signature) {
+            if (existingLookup.result) {
+                setVehicleImage({ signature, value: existingLookup.result.imageBase64 });
+            }
+            return undefined;
+        }
+
+        let active = true;
+        const lookup: VehicleLookupEntry = {
+            signature,
+            promise: requestVehicleDetails(vehicleData),
+        };
+        vehicleLookupRef.current = lookup;
+
+        lookup.promise.then(result => {
+            lookup.result = result;
+            if (active && vehicleLookupRef.current === lookup) {
+                setVehicleImage({ signature, value: result.imageBase64 });
+            }
+        }).catch(error => {
+            console.error('Error fetching selected vehicle image:', error);
+            if (active && vehicleLookupRef.current === lookup) {
+                vehicleLookupRef.current = null;
+                setVehicleImage({ signature, value: null });
+            }
+        });
+
+        return () => {
+            active = false;
+        };
+    }, [
+        isVehicleComplete,
+        loadingYears,
+        loadingMakes,
+        loadingModels,
+        loadingTrims,
+        vehicleData,
+    ]);
+
     const handleInputChange = (field: string, value: string) => {
         isAutoFilling.current = false;
         setVehicleData((prev) => ({ ...prev, [field]: value }));
@@ -143,36 +261,59 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
         }
     };
 
+    const handleVehicleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        const nextMode = vehicleEntryMode === 'ymm' ? 'vin' : 'ymm';
+        setVehicleEntryMode(nextMode);
+        event.currentTarget.parentElement
+            ?.querySelector<HTMLButtonElement>(`[data-id-tab="${nextMode}"]`)
+            ?.focus();
+    };
+
     const handleDecodeVin = async () => {
-        if (vehicleData.vin.length < 11) return;
+        if (vehicleData.vin.length !== 17) return;
 
         setIsDecoding(true);
         setDecodeResult('none');
         isAutoFilling.current = true;
 
         try {
-            const response = await apiClient.post('/api/vehicle', { vin: vehicleData.vin });
+            const response = await apiClient.post<VehicleLookupResponse>('/api/vehicle', { vin: vehicleData.vin });
             const result = response.data;
 
             if (result.vehicle) {
                 const { make, model, year, trim } = result.vehicle;
-                setVehicleData(prev => ({
-                    ...prev,
-                    make: make || prev.make,
-                    model: model || prev.model,
-                    year: year?.toString() || prev.year,
-                    trim: trim || prev.trim,
-                }));
+                const updatedVehicleData = {
+                    ...vehicleData,
+                    make: make || vehicleData.make,
+                    model: model || vehicleData.model,
+                    year: year?.toString() || vehicleData.year,
+                    trim: trim || vehicleData.trim,
+                };
+                setVehicleData(updatedVehicleData);
+                const signature = getVehicleSignature(updatedVehicleData);
+                const lookup: VehicleLookupEntry = {
+                    signature,
+                    promise: Promise.resolve(result),
+                    result,
+                };
+                vehicleLookupRef.current = lookup;
+                setVehicleImage({ signature, value: result.imageBase64 });
 
                 if (make && model && year && trim) {
                     setDecodeResult('success');
                 } else if (make || year) {
                     setDecodeResult('partial');
+                } else {
+                    setDecodeResult('unrecognized');
                 }
+            } else {
+                setDecodeResult('unrecognized');
             }
         } catch (error) {
             console.error('Error decoding VIN:', error);
             isAutoFilling.current = false;
+            setDecodeResult('unrecognized');
         } finally {
             setIsDecoding(false);
             // We keep isAutoFilling.current = true for a short bit so effects can run
@@ -181,45 +322,58 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
     };
 
     const handleContinue = async () => {
+        const signature = getVehicleSignature(vehicleData);
         try {
             setIsLoading(true);
-            const response = await apiClient.post('/api/vehicle', vehicleData);
-            const result = response.data;
+            let lookup = vehicleLookupRef.current;
+            if (!lookup || lookup.signature !== signature) {
+                lookup = {
+                    signature,
+                    promise: requestVehicleDetails(vehicleData),
+                };
+                vehicleLookupRef.current = lookup;
+            }
+            const result = await lookup.promise;
+            lookup.result = result;
+            setVehicleImage({ signature, value: result.imageBase64 });
+            const selectedVehicle = {
+                ...result.vehicle,
+                vin: result.vehicle.vin || vehicleData.vin,
+                year: String(result.vehicle.year || vehicleData.year),
+            };
 
             // Save location to session storage as per template logic
             sessionStorage.setItem('autovivo_vehicle', JSON.stringify({
                 ...vehicleData,
-                location: vehicleData.location
+                location: vehicleData.location,
+                imageBase64: result.imageBase64,
             }));
 
             navigate('/select-services', {
                 state: {
-                    vehicle: result.vehicle,
+                    vehicle: selectedVehicle,
                     imageBase64: result.imageBase64,
                 }
             });
         } catch (error) {
             console.error('Error submitting vehicle data:', error);
+            if (vehicleLookupRef.current?.signature === signature) {
+                vehicleLookupRef.current = null;
+            }
             setIsLoading(false);
         }
     };
 
-    const isVehicleComplete = vehicleData.year &&
-                              vehicleData.make &&
-                              vehicleData.model &&
-                              !loadingTrims &&
-                              (trims.length === 0 || vehicleData.trim);
+    const isFormComplete = isVehicleComplete && Boolean(vehicleData.location);
 
-    const isFormComplete = isVehicleComplete && vehicleData.location;
-
-    const totalCartItems = items.length;
+    const totalCartItems = getCartSelectionCount(items);
 
     return (
         <div className="vehicle-page-container">
             {/* NAVIGATION */}
             <nav className="nav" role="navigation" aria-label="Booking navigation">
                 <a href="/" className="nav-logo" onClick={(e) => { e.preventDefault(); navigate('/'); }}>
-                    AUTO <span>VIVO.</span>
+                    <img className="nav-logo-img" src="/autovivo/logo-web.webp" alt="AutoVivo" />
                 </a>
                 <a href="/" className="nav-back" onClick={(e) => { e.preventDefault(); navigate('/'); }}>
                     <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -267,10 +421,24 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
                 </header>
 
                 {/* PANEL 1 — VEHICLE DETAILS */}
-                <section className={`panel anim d1 ${isVehicleComplete ? 'complete' : ''}`} id="vehicle-panel">
+                <section
+                    className={`panel anim d1 ${isVehicleComplete ? 'complete' : ''} mode-${vehicleEntryMode} ${vehicleEntryMode === 'vin' && decodeResult !== 'none' ? 'vin-decoded' : ''}`}
+                    id="vehicle-panel"
+                >
                     <div className="panel-header">
                         <div className="panel-title-group">
-                            <span className="panel-icon" aria-hidden="true">🚗</span>
+                            <span className={`panel-icon${selectedVehicleImage ? ' has-vehicle-image' : ''}`} aria-hidden="true">
+                                {selectedVehicleImage ? (
+                                    <img src={selectedVehicleImage} alt="" />
+                                ) : (
+                                    <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                        <path d="M19 17h2c.6 0 1-.4 1-1v-3c0-.9-.7-1.7-1.5-1.9C18.7 10.6 16 10 16 10s-1.3-1.4-2.2-2.3c-.5-.4-1.1-.7-1.8-.7H5c-.6 0-1.1.4-1.4.9l-1.4 2.9A3.7 3.7 0 0 0 2 12v4c0 .6.4 1 1 1h2" />
+                                        <circle cx="7" cy="17" r="2" />
+                                        <path d="M9 17h6" />
+                                        <circle cx="17" cy="17" r="2" />
+                                    </svg>
+                                )}
+                            </span>
                             <h2 className="panel-title">Vehicle Details</h2>
                         </div>
                         <span className="panel-badge" style={{ display: isVehicleComplete ? 'flex' : 'none' }}>
@@ -281,94 +449,50 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
                         </span>
                     </div>
 
-                    <div className="field-grid-4">
-                        {/* Year */}
-                        <div className="field">
-                            <label className="field-label" htmlFor="sel-year">Year</label>
-                            <div className="select-wrap">
-                                <select
-                                    className={`field-select ${vehicleData.year ? 'has-value' : ''}`}
-                                    id="sel-year"
-                                    value={vehicleData.year}
-                                    onChange={(e) => handleInputChange('year', e.target.value)}
-                                >
-                                    <option value="" disabled>Year</option>
-                                    {years.map(y => <option key={y} value={y}>{y}</option>)}
-                                </select>
-                            </div>
-                        </div>
-
-                        {/* Make */}
-                        <div className="field">
-                            <label className="field-label" htmlFor="sel-make">Make</label>
-                            <div className="select-wrap">
-                                <select
-                                    className={`field-select ${vehicleData.make ? 'has-value' : ''}`}
-                                    id="sel-make"
-                                    value={vehicleData.make}
-                                    onChange={(e) => handleInputChange('make', e.target.value)}
-                                    disabled={!vehicleData.year || loadingMakes}
-                                >
-                                    <option value="" disabled>{loadingMakes ? 'Loading...' : 'Make'}</option>
-                                    {makes.map(m => <option key={m.make} value={m.make}>{m.make}</option>)}
-                                </select>
-                            </div>
-                        </div>
-
-                        {/* Model */}
-                        <div className={`field ${!vehicleData.make ? 'field-locked' : ''}`}>
-                            <label className="field-label" htmlFor="sel-model">Model</label>
-                            <div className="select-wrap">
-                                <select
-                                    className={`field-select ${vehicleData.model ? 'has-value' : ''}`}
-                                    id="sel-model"
-                                    value={vehicleData.model}
-                                    onChange={(e) => handleInputChange('model', e.target.value)}
-                                    disabled={!vehicleData.make || loadingModels}
-                                >
-                                    <option value="" disabled>{loadingModels ? 'Loading...' : 'Model'}</option>
-                                    {models.map(m => <option key={m.model} value={m.model ?? ""}>{m.model}</option>)}
-                                </select>
-                            </div>
-                        </div>
-
-                        {/* Trim */}
-                        <div className="field">
-                            <label className="field-label" htmlFor="input-trim">Trim</label>
-                            <div className="select-wrap">
-                                <select
-                                    className={`field-select ${vehicleData.trim ? 'has-value' : ''}`}
-                                    id="input-trim"
-                                    value={vehicleData.trim}
-                                    onChange={(e) => handleInputChange('trim', e.target.value)}
-                                    disabled={!vehicleData.model || loadingTrims}
-                                >
-                                    <option value="" disabled>{loadingTrims ? 'Loading...' : 'Trim'}</option>
-                                    {trims.map((t, idx) => <option key={`${t.model_trim}-${idx}`} value={t.model_trim ?? ""}>{t.model_trim}</option>)}
-                                </select>
-                            </div>
-                        </div>
-                    </div>
-
-                    {/* VIN Toggle */}
-                    <div className="vin-toggle-row">
-                        <span className="vin-toggle-label">Know your VIN? Enter it to auto-fill the fields above.</span>
+                    <div className="id-tabs" role="tablist" aria-label="How would you like to identify your vehicle?">
                         <button
-                            className={`btn-vin-toggle ${isVinOpen ? 'open' : ''}`}
-                            onClick={() => setIsVinOpen(!isVinOpen)}
+                            className={`id-tab ${vehicleEntryMode === 'ymm' ? 'is-active' : ''}`}
+                            id="tab-ymm"
+                            data-id-tab="ymm"
+                            role="tab"
                             type="button"
+                            aria-selected={vehicleEntryMode === 'ymm'}
+                            aria-controls="ymm-panel"
+                            tabIndex={vehicleEntryMode === 'ymm' ? 0 : -1}
+                            onClick={() => setVehicleEntryMode('ymm')}
+                            onKeyDown={handleVehicleTabKeyDown}
                         >
-                            <svg viewBox="0 0 14 14" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                                <path d="M2 5l5 5 5-5"/>
+                            <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                                <path d="M3 6h18M7 12h10M10 18h4" />
                             </svg>
-                            {isVinOpen ? 'Hide VIN' : 'Enter VIN'}
+                            <span>Year, Make &amp; Model</span>
+                        </button>
+                        <button
+                            className={`id-tab ${vehicleEntryMode === 'vin' ? 'is-active' : ''}`}
+                            id="tab-vin"
+                            data-id-tab="vin"
+                            role="tab"
+                            type="button"
+                            aria-selected={vehicleEntryMode === 'vin'}
+                            aria-controls="vin-section"
+                            tabIndex={vehicleEntryMode === 'vin' ? 0 : -1}
+                            onClick={() => setVehicleEntryMode('vin')}
+                            onKeyDown={handleVehicleTabKeyDown}
+                        >
+                            <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
+                                <path d="M3 5v14M7 5v14M11 5v14M15 5v14M19 5v14" />
+                            </svg>
+                            <span>Enter VIN</span>
+                            <em className="id-tab-badge">Fastest</em>
                         </button>
                     </div>
+                    <p className="id-tabs-hint">
+                        Have your VIN handy? Use <strong>Enter VIN</strong> and we'll fill in your vehicle for you.
+                    </p>
 
-                    {/* Collapsible VIN Section */}
-                    <div className={`vin-section ${isVinOpen ? 'open' : ''}`} aria-hidden={!isVinOpen}>
+                    <div className="vin-section" id="vin-section" role="tabpanel" aria-labelledby="tab-vin">
                         <div className="vin-label-row">
-                            <label className="field-label" htmlFor="vin-input">VIN Number <span style={{fontWeight:400,textTransform:'none',letterSpacing:0,fontFamily:'var(--font-body)',color:'var(--color-neutral-400)'}}>(optional — auto-fills above)</span></label>
+                            <label className="field-label" htmlFor="vin-input">VIN Number <span style={{fontWeight:400,textTransform:'none',letterSpacing:0,fontFamily:'var(--font-body)',color:'var(--color-neutral-400)'}}>(auto-fills your vehicle details)</span></label>
                             <button className="vin-where" type="button" onClick={() => setIsVinTooltipOpen(true)}>Where's my VIN?</button>
                         </div>
 
@@ -379,12 +503,20 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
                                     id="vin-input"
                                     type="text"
                                     maxLength={17}
+                                    inputMode="text"
                                     placeholder="e.g. 1HGCM82633A004352"
                                     value={vehicleData.vin}
-                                    onChange={(e) => handleInputChange('vin', e.target.value.toUpperCase())}
+                                    autoComplete="off"
+                                    spellCheck={false}
+                                    aria-describedby="vin-counter vin-hint"
+                                    onChange={(e) => handleInputChange('vin', e.target.value.replace(/[^a-zA-Z0-9]/g, '').slice(0, 17).toUpperCase())}
                                 />
                                 {vehicleData.vin && (
-                                    <button className="vin-clear show" onClick={() => handleInputChange('vin', '')} type="button">✕</button>
+                                    <button className="vin-clear show" onClick={() => handleInputChange('vin', '')} type="button" aria-label="Clear VIN">
+                                        <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" aria-hidden="true">
+                                            <path d="M18 6 6 18M6 6l12 12" />
+                                        </svg>
+                                    </button>
                                 )}
                             </div>
                             <button
@@ -407,8 +539,8 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
                         </div>
 
                         <div className="vin-meta">
-                            <span className="vin-hint-text">17-character Vehicle Identification Number</span>
-                            <span className={`vin-counter ${vehicleData.vin.length === 17 ? 'ready' : ''}`}>{vehicleData.vin.length} / 17</span>
+                            <span className="vin-hint-text" id="vin-hint">17-character Vehicle Identification Number</span>
+                            <span className={`vin-counter ${vehicleData.vin.length === 17 ? 'ready' : ''}`} id="vin-counter" aria-live="polite">{vehicleData.vin.length} / 17</span>
                         </div>
 
                         {decodeResult === 'success' && (
@@ -429,6 +561,90 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
                                 </div>
                             </div>
                         )}
+                        {decodeResult === 'unrecognized' && (
+                            <div className="vin-result partial show" role="status">
+                                <span className="vin-result-icon">⚠️</span>
+                                <div className="vin-result-text">
+                                    <strong>VIN Not Recognised</strong>
+                                    Please fill in your vehicle details below.
+                                </div>
+                            </div>
+                        )}
+                    </div>
+
+                    <div className="vin-fields-heading" aria-hidden="true">Your vehicle — please confirm</div>
+                    <div className="field-grid-4" id="ymm-panel" role="group" aria-label="Vehicle details">
+                        <div className="field">
+                            <label className="field-label" htmlFor="sel-year">Year</label>
+                            <div className="select-wrap">
+                                <select
+                                    className={`field-select ${vehicleData.year ? 'has-value' : ''}`}
+                                    id="sel-year"
+                                    value={vehicleData.year}
+                                    onChange={(e) => handleInputChange('year', e.target.value)}
+                                    disabled={loadingYears}
+                                    aria-required="true"
+                                >
+                                    <option value="" disabled>{loadingYears ? 'Loading...' : 'Year'}</option>
+                                    {years.map(y => <option key={y} value={y}>{y}</option>)}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div className="field">
+                            <label className="field-label" htmlFor="sel-make">Make</label>
+                            <div className="select-wrap">
+                                <select
+                                    className={`field-select ${vehicleData.make ? 'has-value' : ''}`}
+                                    id="sel-make"
+                                    value={vehicleData.make}
+                                    onChange={(e) => handleInputChange('make', e.target.value)}
+                                    disabled={!vehicleData.year || loadingMakes}
+                                    aria-required="true"
+                                >
+                                    <option value="" disabled>{loadingMakes ? 'Loading...' : 'Make'}</option>
+                                    {makes.map(m => <option key={m.make} value={m.make}>{m.make}</option>)}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div className={`field ${!vehicleData.make ? 'field-locked' : ''}`}>
+                            <label className="field-label" htmlFor="sel-model">Model</label>
+                            <div className="select-wrap">
+                                <select
+                                    className={`field-select ${vehicleData.model ? 'has-value' : ''}`}
+                                    id="sel-model"
+                                    value={vehicleData.model}
+                                    onChange={(e) => handleInputChange('model', e.target.value)}
+                                    disabled={!vehicleData.make || loadingModels}
+                                    aria-required="true"
+                                >
+                                    <option value="" disabled>{loadingModels ? 'Loading...' : 'Model'}</option>
+                                    {models.map(m => <option key={m.model} value={m.model ?? ""}>{m.model}</option>)}
+                                </select>
+                            </div>
+                        </div>
+
+                        <div className="field">
+                            <label className="field-label" htmlFor="input-trim">Trim</label>
+                            <div className="select-wrap">
+                                <select
+                                    className={`field-select ${vehicleData.trim ? 'has-value' : ''}`}
+                                    id="input-trim"
+                                    value={vehicleData.trim}
+                                    onChange={(e) => handleInputChange('trim', e.target.value)}
+                                    disabled={!vehicleData.model || loadingTrims}
+                                    aria-required="true"
+                                >
+                                    <option value="" disabled>{loadingTrims ? 'Loading...' : 'Trim'}</option>
+                                    {trims.map((trim, idx) => (
+                                        <option key={`${trim.model_trim}-${idx}`} value={trim.model_trim ?? ''}>
+                                            {trim.model_trim}
+                                        </option>
+                                    ))}
+                                </select>
+                            </div>
+                        </div>
                     </div>
                 </section>
 
@@ -436,7 +652,12 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
                 <section className={`panel anim d2 ${vehicleData.location ? 'complete' : ''}`} id="location-panel">
                     <div className="panel-header">
                         <div className="panel-title-group">
-                            <span className="panel-icon" aria-hidden="true">📍</span>
+                            <span className="panel-icon" aria-hidden="true">
+                                <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                    <path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z" />
+                                    <circle cx="12" cy="10" r="3" />
+                                </svg>
+                            </span>
                             <h2 className="panel-title">Service Location</h2>
                         </div>
                         <span className="panel-badge" style={{ display: vehicleData.location ? 'flex' : 'none' }}>
@@ -447,7 +668,7 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
                         </span>
                     </div>
 
-                    <p style={{fontSize:'var(--text-sm)',color:'var(--color-neutral-400)',marginBottom:'var(--space-6)',lineHeight:'var(--leading-normal)'}}>
+                    <p className="location-description">
                         Choose the area closest to where you'd like us to come. We'll confirm the exact address on the next step.
                     </p>
 
@@ -465,9 +686,7 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
                                     onChange={() => handleInputChange('location', loc.name)}
                                 />
                                 <div className="loc-check" aria-hidden="true"></div>
-                                <span className="loc-icon" aria-hidden="true">{loc.icon}</span>
                                 <div className="loc-name">{loc.name}</div>
-                                <div className="loc-region">{loc.region}</div>
                                 <span className="loc-tag">
                                     <svg width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="currentColor" strokeWidth="1.4" aria-hidden="true">
                                         <circle cx="5" cy="5" r="4"/><path d="M5 3v2l1.5 1.5"/>
@@ -549,7 +768,7 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
             {/* FLOATING RESUME CART */}
             {totalCartItems > 0 && !isCartDismissed && (
                 <div className="floating-cart visible" id="floating-cart">
-                    <a href="/" className="floating-cart-bubble" onClick={(e) => { e.preventDefault(); navigate('/'); }}>
+                    <button type="button" className="floating-cart-bubble" onClick={onCartClick} aria-label={`Open cart with ${totalCartItems} selected item${totalCartItems === 1 ? '' : 's'}`}>
                         <div className="floating-cart-icon">
                             <svg viewBox="0 0 16 16"><circle cx="6" cy="14" r="1"/><circle cx="13" cy="14" r="1"/><path d="M1 1h2l1.7 8.5a1 1 0 0 0 1 .8h7.1a1 1 0 0 0 1-.7L15 4H5"/></svg>
                             <span className="floating-cart-count">{totalCartItems}</span>
@@ -558,8 +777,8 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
                             <span className="floating-cart-label">Resume booking</span>
                             <span className="floating-cart-detail">You have {totalCartItems} item{totalCartItems !== 1 ? 's' : ''} in cart</span>
                         </div>
-                    </a>
-                    <button className="floating-cart-dismiss" onClick={() => setIsCartDismissed(true)}>✕</button>
+                    </button>
+                    <button className="floating-cart-dismiss" type="button" aria-label="Dismiss cart prompt" onClick={() => setIsCartDismissed(true)}>✕</button>
                 </div>
             )}
             <AppFooter />

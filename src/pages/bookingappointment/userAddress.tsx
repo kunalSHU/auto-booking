@@ -71,7 +71,7 @@ const UserAddress: React.FC<IProps> = (props) => {
 
     return () => clearTimeout(debounceFn);
 
-  }, [queryAddress])
+  }, [queryAddress, sessionToken, REACT_APP_API_MAPS_TOKEN])
 
   const radioButtonClicked = (value: string) => {
     setAddressType(value);

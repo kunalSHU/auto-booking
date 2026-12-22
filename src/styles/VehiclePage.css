@@ -1,5 +1,5 @@
 
-@import url('https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=DM+Sans:ital,wght@0,300;0,400;0,500;1,300&family=Montserrat:wght@700;800&display=swap');
 
   /* ============================================================
      DESIGN TOKENS — LIGHT THEME
@@ -888,7 +888,7 @@
 
 .floating-cart{position:fixed;bottom:28px;right:28px;z-index:150;display:none;flex-direction:column;align-items:flex-end;gap:8px}
 .floating-cart.visible{display:flex}
-.floating-cart-bubble{display:flex;align-items:center;gap:10px;background:var(--color-neutral-000);color:#fff;border-radius:var(--radius-full);padding:12px 20px 12px 16px;box-shadow:0 4px 24px rgba(0,0,0,.18);cursor:pointer;text-decoration:none;transition:transform .2s var(--ease-out),box-shadow .2s var(--ease-out)}
+.floating-cart-bubble{display:flex;align-items:center;gap:10px;background:var(--color-neutral-000);color:#fff;border:0;border-radius:var(--radius-full);padding:12px 20px 12px 16px;box-shadow:0 4px 24px rgba(0,0,0,.18);cursor:pointer;text-align:left;font:inherit;text-decoration:none;transition:transform .2s var(--ease-out),box-shadow .2s var(--ease-out)}
 .floating-cart-bubble:hover{transform:translateY(-2px);box-shadow:0 8px 32px rgba(0,0,0,.22)}
 .floating-cart-icon{width:36px;height:36px;border-radius:var(--radius-full);background:var(--color-brand-primary);display:flex;align-items:center;justify-content:center;flex-shrink:0;position:relative}
 .floating-cart-icon svg{width:18px;height:18px;stroke:#fff;fill:none;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
@@ -898,3 +898,233 @@
 .floating-cart-detail{font-size:0.875rem;font-weight:500;color:#fff;line-height:1.3}
 .floating-cart-dismiss{width:28px;height:28px;border-radius:var(--radius-full);background:var(--color-neutral-200);border:none;color:var(--color-neutral-400);font-size:13px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:all .15s;align-self:center}
 .floating-cart-dismiss:hover{background:var(--color-neutral-100);color:#fff}
+
+.vehicle-page-container.vehicle-page-container {
+  --font-display: 'Montserrat', sans-serif;
+  --color-neutral-400: #66665F;
+  --g-tint: #F4F9EC;
+  --g-tint-2: #E6F1D6;
+  --grad-header:
+    radial-gradient(ellipse 60% 90% at 85% 0%, rgba(210,253,156,0.42) 0%, transparent 60%),
+    linear-gradient(180deg, #F4F9EC 0%, #FFFFFF 100%);
+  background-image: var(--grad-header);
+  background-repeat: no-repeat;
+  background-size: 100% 560px;
+}
+
+.vehicle-page-container .nav-logo-img {
+  display: block;
+  width: auto;
+  height: 36px;
+}
+
+.vehicle-page-container .page-title,
+.vehicle-page-container .panel-title,
+.vehicle-page-container .loc-name,
+.vehicle-page-container .vin-tooltip-box h3 {
+  font-family: 'Montserrat', sans-serif;
+  font-weight: 700;
+}
+
+.vehicle-page-container .vin-input-wrap .field-input {
+  font-family: 'Montserrat', sans-serif;
+}
+
+.vehicle-page-container .panel-icon {
+  display: inline-flex;
+  color: var(--color-brand-primary);
+}
+
+.vehicle-page-container .panel-icon.has-vehicle-image {
+  width: 66px;
+  height: 42px;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 8px;
+  background: #fff;
+}
+
+.vehicle-page-container .panel-icon.has-vehicle-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.vehicle-page-container .ico {
+  width: 1em;
+  height: 1em;
+  display: inline-block;
+  vertical-align: -0.125em;
+  flex-shrink: 0;
+}
+
+.vehicle-page-container .id-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  margin-bottom: var(--space-3);
+  background: var(--color-neutral-700);
+  border: 1px solid var(--color-neutral-600);
+  border-radius: var(--radius-lg);
+}
+
+.vehicle-page-container .id-tab {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: 48px;
+  padding: var(--space-2) var(--space-3);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  color: var(--color-neutral-200);
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: calc(var(--radius-lg) - 4px);
+  cursor: pointer;
+  transition: background var(--duration-fast), color var(--duration-fast), box-shadow var(--duration-fast);
+}
+
+.vehicle-page-container .id-tab .ico {
+  font-size: 18px;
+  color: var(--color-neutral-400);
+}
+
+.vehicle-page-container .id-tab:hover {
+  color: var(--color-neutral-000);
+}
+
+.vehicle-page-container .id-tab.is-active {
+  background: #fff;
+  color: var(--color-neutral-000);
+  border-color: rgba(74,124,16,0.35);
+  box-shadow: 0 1px 2px rgba(0,0,0,0.06), 0 2px 8px rgba(74,124,16,0.10);
+}
+
+.vehicle-page-container .id-tab.is-active .ico {
+  color: var(--color-brand-primary);
+}
+
+.vehicle-page-container .id-tab:focus-visible {
+  outline: 2px solid var(--color-brand-primary);
+  outline-offset: 2px;
+}
+
+.vehicle-page-container .id-tab-badge {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--color-brand-secondary);
+  background: var(--color-brand-lime);
+  border-radius: var(--radius-full);
+  padding: 2px 8px;
+}
+
+.vehicle-page-container .id-tabs-hint {
+  font-size: var(--text-sm);
+  color: var(--color-neutral-400);
+  margin-bottom: var(--space-6);
+}
+
+.vehicle-page-container .id-tabs-hint strong {
+  color: var(--color-brand-primary);
+  font-weight: 600;
+}
+
+.vehicle-page-container .vin-section,
+.vehicle-page-container .vin-section.open {
+  max-height: none;
+  opacity: 1;
+  overflow: visible;
+  margin-top: 0;
+  transition: none;
+}
+
+.vehicle-page-container #vehicle-panel.mode-ymm .vin-section {
+  display: none;
+}
+
+.vehicle-page-container #vehicle-panel.mode-vin .id-tabs-hint,
+.vehicle-page-container #vehicle-panel.mode-vin .field-grid-4,
+.vehicle-page-container #vehicle-panel.mode-vin .vin-fields-heading {
+  display: none;
+}
+
+.vehicle-page-container #vehicle-panel.mode-vin.vin-decoded .field-grid-4 {
+  display: grid;
+}
+
+.vehicle-page-container #vehicle-panel.mode-vin.vin-decoded .vin-fields-heading {
+  display: block;
+}
+
+.vehicle-page-container .vin-fields-heading {
+  display: none;
+  margin: var(--space-6) 0 var(--space-4);
+  padding-top: var(--space-6);
+  border-top: 1px solid var(--color-neutral-600);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  letter-spacing: var(--tracking-wide);
+  text-transform: uppercase;
+  color: var(--color-brand-primary);
+}
+
+.vehicle-page-container .vin-where {
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.vehicle-page-container .vin-label-row {
+  gap: var(--space-3);
+}
+
+.vehicle-page-container .nav-back,
+.vehicle-page-container .page-subtitle,
+.vehicle-page-container .id-tabs-hint,
+.vehicle-page-container .vin-hint-text,
+.vehicle-page-container .vin-counter,
+.vehicle-page-container .continue-label,
+.vehicle-page-container .continue-detail .placeholder,
+.vehicle-page-container .vin-tooltip-box p,
+.vehicle-page-container .vin-loc-desc,
+.vehicle-page-container .location-description {
+  color: #66665F;
+}
+
+.vehicle-page-container .location-description {
+  font-size: var(--text-sm);
+  margin-bottom: var(--space-6);
+  line-height: var(--leading-normal);
+}
+
+.vehicle-page-container .progress-step .step-name {
+  color: #66665F;
+}
+
+.vehicle-page-container .progress-step.active .step-desc {
+  color: #66665F;
+}
+
+.vehicle-page-container .field-input::placeholder {
+  color: #66665F;
+}
+
+.vehicle-page-container .panel-icon .ico {
+  width: 24px;
+  height: 24px;
+}
+
+@media (max-width: 480px) {
+  .vehicle-page-container .id-tab {
+    flex-direction: column;
+    gap: 4px;
+    font-size: var(--text-xs);
+    min-height: 64px;
+  }
+}

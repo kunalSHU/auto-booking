@@ -19,7 +19,7 @@ import KeyboardArrowDownIcon from '@mui/icons-material/KeyboardArrowDown';
 import KeyboardArrowUpIcon from '@mui/icons-material/KeyboardArrowUp';
 
 interface BookingDetailsProps {
-  serviceName?: string;
+  serviceName: string;
   duration?: string;
   location?: string | null;
   selectedDate?: string | null;
@@ -28,7 +28,7 @@ interface BookingDetailsProps {
 }
 
 const BookingDetails: React.FC<BookingDetailsProps> = ({
-  serviceName = "Oil Change",
+  serviceName,
   duration = "30 min",
   location = null,
   selectedDate = null,

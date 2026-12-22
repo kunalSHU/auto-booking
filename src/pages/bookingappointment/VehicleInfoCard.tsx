@@ -17,13 +17,14 @@ interface VehicleInfoCardProps {
     model?: string;
     trim?: string;
     color?: string;
+    imageBase64?: string | null;
 }
 
-const VehicleInfoCard: React.FC<VehicleInfoCardProps> = ({ year, make, model, trim, color }) => {
+const VehicleInfoCard: React.FC<VehicleInfoCardProps> = ({ year, make, model, trim, color, imageBase64 }) => {
 
     useEffect(() => {
         console.log('VehicleInfoCard props:', { year, make, model, trim, color });
-    }, [])
+    }, [year, make, model, trim, color])
 
     const fields = [
         { icon: <CalendarTodayIcon sx={{ fontSize: '0.95rem', color: '#888' }} />, label: 'YEAR', value: year },
@@ -50,13 +51,27 @@ const VehicleInfoCard: React.FC<VehicleInfoCardProps> = ({ year, make, model, tr
                 <Box
                     sx={{
                         bgcolor: '#e8f5e9',
-                        p: 1,
+                            p: imageBase64 ? 0 : 1,
+                            width: imageBase64 ? 72 : 'auto',
+                            height: imageBase64 ? 50 : 'auto',
                         borderRadius: '10px',
                         display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            overflow: 'hidden',
                         border: '1px solid #c8e6c9',
                     }}
                 >
-                    <DirectionsCarFilledIcon sx={{ color: '#4a7c2c', fontSize: '1.2rem' }} />
+                        {imageBase64 ? (
+                            <Box
+                                component="img"
+                                src={imageBase64}
+                                alt={`${year || ''} ${make || ''} ${model || ''}`.trim()}
+                                sx={{ width: '100%', height: '100%', objectFit: 'contain' }}
+                            />
+                        ) : (
+                            <DirectionsCarFilledIcon sx={{ color: '#4a7c2c', fontSize: '1.2rem' }} />
+                        )}
                 </Box>
                 <Box>
                     <Typography

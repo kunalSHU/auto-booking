@@ -1,5 +1,5 @@
 import { Box, Button, Typography, Stack, Divider, CircularProgress } from '@mui/material';
-import React, { useEffect, useState, useRef } from 'react';
+import React, { useCallback, useEffect, useState, useRef } from 'react';
 import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import EventAvailableIcon from '@mui/icons-material/EventAvailable';
 import { publishEmailNotifcation, publishSmsNotifcation, setAppointmentInRedisCache } from '../../apiServer/api';
@@ -93,17 +93,17 @@ const BookingConfirmed: React.FC<IProps> = (props) => {
     const notificationSent = useRef(false);
     const [bookingExist, setBookingExist] = useState(false)
 
-    const emailNotificationApiCall = async (notification: IEmailNotification) => {
+    const emailNotificationApiCall = useCallback(async (notification: IEmailNotification) => {
         await publishEmailNotifcation(notification);
         setIsLoading(false);
-    }
+    }, []);
 
-    const smsNotificationApiCall = async (notification: ISMSNotification) => {
+    const smsNotificationApiCall = useCallback(async (notification: ISMSNotification) => {
         await publishSmsNotifcation(notification);
         setIsLoading(false);
-    }
+    }, []);
 
-    const prepareEmailNotification = () => {
+    const prepareEmailNotification = useCallback(() => {
         const commonPayload = {
             pii: {
                 toEmail: props.email,
@@ -136,9 +136,19 @@ const BookingConfirmed: React.FC<IProps> = (props) => {
         emailNotificationApiCall(customerNotification);
         emailNotificationApiCall(technicianNotification);
         emailNotificationApiCall(adminNotification);
-    }
+    }, [
+        emailNotificationApiCall,
+        props.email,
+        props.phoneNumber,
+        props.customerName,
+        props.selectedDate,
+        props.selectedTime,
+        props.address,
+        props.notes,
+        props.selectedVehicle,
+    ]);
 
-    const prepareSmsNotifcation = () => {
+    const prepareSmsNotifcation = useCallback(() => {
         const customerConfirmationSms: ISMSNotification = {
             toNumber: props.phoneNumber,
             date: props.selectedDate,
@@ -150,34 +160,16 @@ const BookingConfirmed: React.FC<IProps> = (props) => {
             vehicleTrim: props.selectedVehicle?.trim
         };
         smsNotificationApiCall(customerConfirmationSms);
-    }
+    }, [
+        smsNotificationApiCall,
+        props.phoneNumber,
+        props.selectedDate,
+        props.selectedTime,
+        props.customerName,
+        props.selectedVehicle,
+    ]);
  
-    useEffect(() => {
-        if (notificationSent.current) return;
-        notificationSent.current = true;
-        
-        try {
-
-            // Store the user appointment details in the redis cache here
-            // {"phone": "123-456-7890", "time": "10:30 AM", "status": "pending"}
-            prepareRedisCacheData()
-            .then(res => {
-                if (res.status == "409") {
-                    setBookingExist(true)
-                    setIsLoading(false);
-                    setExistingAppointment(res.response.data.data)
-                    return;
-                }
-                setBookingExist(false)
-                prepareEmailNotification();
-                prepareSmsNotifcation();
-            });
-        } catch (err) {
-            console.error("Faile to book appointment: ", err);
-        }
-    }, [props.email, props.selectedDate, props.selectedTime]);
-
-    const prepareRedisCacheData = async () => {
+    const prepareRedisCacheData = useCallback(async () => {
         const appointment: IRedisCache = {
             email: props.email,
             phone: props.phoneNumber,
@@ -186,8 +178,34 @@ const BookingConfirmed: React.FC<IProps> = (props) => {
             name: props.customerName,
             status: 'pending'
         };
-        return await setAppointmentInRedisCache(appointment);   
-    }
+        return await setAppointmentInRedisCache(appointment);
+    }, [props.email, props.phoneNumber, props.selectedDate, props.selectedTime, props.customerName]);
+
+    useEffect(() => {
+        if (notificationSent.current) return;
+        notificationSent.current = true;
+
+        const finalizeBooking = async () => {
+            try {
+                const res = await prepareRedisCacheData();
+                const status = res.status ?? res.response?.status;
+                if (Number(status) === 409) {
+                    setBookingExist(true);
+                    setIsLoading(false);
+                    setExistingAppointment(res.response?.data?.data || {});
+                    return;
+                }
+                setBookingExist(false);
+                prepareEmailNotification();
+                prepareSmsNotifcation();
+            } catch (err) {
+                console.error("Failed to book appointment:", err);
+                setIsLoading(false);
+            }
+        };
+
+        finalizeBooking();
+    }, [prepareEmailNotification, prepareRedisCacheData, prepareSmsNotifcation]);
 
     if (isLoading) {
         return (

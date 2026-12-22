@@ -14,19 +14,25 @@ const AppFooter: React.FC = () => {
   const currentYear = new Date().getFullYear();
 
   const socialIcons = [
-    { label: 'IG', link: '#' },
-    { label: 'FB', link: '#' },
+    { label: 'IG', link: 'https://www.instagram.com/autovivocanada/' },
+    { label: 'FB', link: 'https://www.facebook.com/profile.php?id=61592779245894' },
     { label: 'X', link: '#' },
-    { label: 'IN', link: '#' },
   ];
 
-  const siteMap = ['Home', 'Services', 'About', 'Reviews', 'Contact'];
+  const siteMap = [
+    { label: 'Home', href: '/#hero' },
+    { label: 'Services', href: '/#services' },
+    { label: 'About', href: '/#process' },
+    { label: 'Reviews', href: '/#reviews' },
+    { label: 'Contact', href: '/#contact' },
+  ];
 
   const phoneNumber = '+16478784425';
 
   return (
     <Box
       component="footer"
+      id="contact"
       sx={{
         bgcolor: '#f1f4f1',
         pt: { xs: 8, md: 12 },
@@ -39,17 +45,12 @@ const AppFooter: React.FC = () => {
           
           {/* Column 1: Brand */}
           <Grid size={{ xs: 12, md: 4 }}>
-            <Typography
-              variant="h6"
-              sx={{
-                fontWeight: 900,
-                letterSpacing: '-0.5px',
-                color: '#000',
-                mb: 3,
-              }}
-            >
-              AUTO<span style={{ color: '#4a7c2c' }}>VIVO.</span>
-            </Typography>
+            <Box
+              component="img"
+              src="/autovivo/logo-web.webp"
+              alt="AutoVivo"
+              sx={{ display: 'block', width: 154, height: 'auto', mb: 3 }}
+            />
             <Typography
               variant="body2"
               sx={{ color: '#888', mb: 4, lineHeight: 1.8, maxWidth: '300px' }}
@@ -62,6 +63,11 @@ const AppFooter: React.FC = () => {
               {socialIcons.map((social) => (
                 <IconButton
                   key={social.label}
+                  component="a"
+                  href={social.link}
+                  aria-label={social.label}
+                  target={social.link === '#' ? undefined : '_blank'}
+                  rel={social.link === '#' ? undefined : 'noopener noreferrer'}
                   sx={{
                     width: 40,
                     height: 40,
@@ -96,8 +102,8 @@ const AppFooter: React.FC = () => {
             <Stack spacing={2.5}>
               {siteMap.map((item) => (
                 <Link
-                  key={item}
-                  href="#"
+                  key={item.label}
+                  href={item.href}
                   underline="none"
                   sx={{
                     color: '#888',
@@ -107,7 +113,7 @@ const AppFooter: React.FC = () => {
                     '&:hover': { color: '#4a7c2c', pl: 0.5 },
                   }}
                 >
-                  {item}
+                  {item.label}
                 </Link>
               ))}
             </Stack>
@@ -130,11 +136,11 @@ const AppFooter: React.FC = () => {
             <Stack spacing={2.5}>
               <Typography variant="body2" sx={{ color: '#888', fontWeight: 500 }}>
                 <a href={`tel:${phoneNumber}`} className="phone-link">
-                  {phoneNumber}
+                  +1 (647) 878-4425
                 </a>
               </Typography>
               <Typography variant="body2" sx={{ color: '#888', fontWeight: 500 }}>
-                autovivohq@gmail.com
+                <a href="mailto:autovivohq@gmail.com">autovivohq@gmail.com</a>
               </Typography>
               <Typography variant="body2" sx={{ color: '#888', fontWeight: 500 }}>
                 50 Upper Rouge Trail, Scarborough, ON M1B 6K4

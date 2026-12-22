@@ -4,9 +4,6 @@ const db = require('../db');
 
 const fetchFn = (...args) => (globalThis.fetch ? globalThis.fetch(...args) : import('node-fetch').then(m => m.default(...args)));
 
-// In-memory cache for vehicle data (makes, models, trims)
-const vehicleCache = new Map();
-
 // Helper function to fetch with timeout (20s to allow for Cloud Run cold starts)
 const fetchWithTimeout = (url, options = {}, timeoutMs = 20000) => {
   return Promise.race([
@@ -19,131 +16,89 @@ const fetchWithTimeout = (url, options = {}, timeoutMs = 20000) => {
 
 router.get("/", async (req, res) => {
   try {
-    const { year, make, model } = req.query;
+    const rawYear = req.query.year;
+    const make = typeof req.query.make === 'string' ? req.query.make.trim() : '';
+    const model = typeof req.query.model === 'string' ? req.query.model.trim() : '';
 
-    console.log(`---> Vehicle query: year=${year}, make=${make || 'none'}, model=${model || 'none'}`);
+    if (rawYear === undefined) {
+      if (make || model) {
+        return res.status(400).json({ error: 'year is required when filtering by make or model' });
+      }
 
-    if (!year) {
-      return res.status(400).json({ error: "year is required" });
+      const years = await db.any(
+        `SELECT DISTINCT year
+         FROM "Vehicles"
+         WHERE year IS NOT NULL
+         ORDER BY year DESC`
+      );
+      return res.json(years.map(row => Number(row.year)));
     }
 
-    const cacheKey = `y=${year}&m=${make || ''}&mod=${model || ''}`;
-    if (vehicleCache.has(cacheKey)) {
-      console.log(`[Cache Hit] Serving vehicle data for ${cacheKey}`);
-      return res.json(vehicleCache.get(cacheKey));
+    const year = Number(rawYear);
+    if (!Number.isInteger(year)) {
+      return res.status(400).json({ error: 'year must be an integer' });
+    }
+    if (model && !make) {
+      return res.status(400).json({ error: 'make is required when filtering by model' });
     }
 
-    // STEP 3: YEAR + MAKE + MODELS -> TRIMS
     if (make && model) {
-      const r = await fetchWithTimeout(
-        `https://carsapi-7lpja5voja-uc.a.run.app/cars/trims-copy?year=${year}&make=${encodeURIComponent(make)}&model=${encodeURIComponent(model)}`
+      const trims = await db.any(
+        `SELECT MIN(BTRIM(trim)) AS model_trim
+         FROM "Vehicles"
+         WHERE year = $1
+           AND LOWER(BTRIM(make)) = LOWER($2)
+           AND LOWER(BTRIM(model)) = LOWER($3)
+           AND NULLIF(BTRIM(trim), '') IS NOT NULL
+         GROUP BY LOWER(BTRIM(trim))
+         ORDER BY MIN(BTRIM(trim))`,
+        [year, make, model]
       );
-
-      if (!r.ok) {
-        console.error(`External API error: ${r.status} ${r.statusText}`);
-        return res.status(502).json({ error: `External API error: ${r.status}` });
-      }
-
-      let data;
-      try {
-        data = await r.json();
-      } catch (parseError) {
-        console.error(`Failed to parse API response:`, parseError);
-        return res.status(502).json({ error: "Invalid response from external API" });
-      }
-
-      if (!data || !data.trims || data.trims.length === 0) {
-        console.warn(`No trims found for year ${year}, make ${make}, model ${model}`);
-        console.log('API Response:', JSON.stringify(data, null, 2));
-        return res.json([]);
-      }
-
-      const result = data.trims.map(t => ({
-        make: t.make,
-        model: t.model,
-        model_trim: t,
-        model_year: Number(t.model_year),
-      }));
-
-      vehicleCache.set(cacheKey, result);
-      return res.json(result);
+      return res.json(trims.map(row => ({
+        make,
+        model,
+        model_trim: row.model_trim,
+        model_year: year,
+      })));
     }
 
-    // STEP 2: YEAR + MAKE -> MODELS
     if (make) {
-      const r = await fetchWithTimeout(
-        `https://carsapi-7lpja5voja-uc.a.run.app/cars/models?year=${year}&make=${encodeURIComponent(make)}`
+      const models = await db.any(
+        `SELECT MIN(BTRIM(model)) AS model
+         FROM "Vehicles"
+         WHERE year = $1
+           AND LOWER(BTRIM(make)) = LOWER($2)
+           AND NULLIF(BTRIM(model), '') IS NOT NULL
+         GROUP BY LOWER(BTRIM(model))
+         ORDER BY MIN(BTRIM(model))`,
+        [year, make]
       );
-
-      if (!r.ok) {
-        console.error(`External API error: ${r.status} ${r.statusText}`);
-        return res.status(502).json({ error: `External API error: ${r.status}` });
-      }
-
-      let data;
-      try {
-        data = await r.json();
-      } catch (parseError) {
-        console.error(`Failed to parse API response:`, parseError);
-        return res.status(502).json({ error: "Invalid response from external API" });
-      }
-
-      if (!data || !data.models || data.models.length === 0) {
-        console.warn(`No models found for year ${year}, make ${make}`);
-        console.log('API Response:', JSON.stringify(data, null, 2));
-        return res.json([]);
-      }
-
-      const result = data.models.map(t => ({
-        make: t.make,
-        model: t,
+      return res.json(models.map(row => ({
+        make,
+        model: row.model,
         model_trim: null,
-        model_year: Number(t.model_year),
-      }));
-
-      vehicleCache.set(cacheKey, result);
-      return res.json(result);
+        model_year: year,
+      })));
     }
 
-    // STEP 1: YEAR ONLY -> MAKES
-    if (year) {
-      const r = await fetchWithTimeout(
-        `https://carsapi-7lpja5voja-uc.a.run.app/cars/makes?year=${year}`
-      );
-
-      if (!r.ok) {
-        console.error(`External API error: ${r.status} ${r.statusText}`);
-        return res.status(502).json({ error: `External API error: ${r.status}` });
-      }
-
-      let data;
-      try {
-        data = await r.json();
-      } catch (parseError) {
-        console.error(`Failed to parse API response:`, parseError);
-        return res.status(502).json({ error: "Invalid response from external API" });
-      }
-
-      console.log(`API Response for year ${year}: found ${data.makes?.length || 0} makes`);
-
-      if (!data || !data.makes || data.makes.length === 0) {
-        console.warn(`No makes found for year ${year}. API may not support this year yet.`);
-        return res.json([]);
-      }
-
-      const result = data.makes.map(m => ({
-        make: m,
-        model: null,
-        model_trim: null,
-        model_year: Number(year),
-      }));
-
-      vehicleCache.set(cacheKey, result);
-      return res.json(result);
-    }
+    const makes = await db.any(
+      `SELECT MIN(BTRIM(make)) AS make
+       FROM "Vehicles"
+       WHERE year = $1
+         AND NULLIF(BTRIM(make), '') IS NOT NULL
+       GROUP BY LOWER(BTRIM(make))
+       ORDER BY MIN(BTRIM(make))`,
+      [year]
+    );
+    return res.json(makes.map(row => ({
+      make: row.make,
+      model: null,
+      model_trim: null,
+      model_year: year,
+    })));
   } catch (error) {
     console.error("Error in vehicle route:", error);
-    return res.status(504).json({ error: error.message || "Request timeout or external API error" });
+    return res.status(500).json({ error: "Failed to fetch vehicles from database" });
   }
 });
 
@@ -223,7 +178,7 @@ router.post("/", async (req, res, next) => {
     try {
       const imageResponse = await fetchWithTimeout(imageUrl);
       if (imageResponse.ok) {
-        const imageBuffer = await imageResponse.buffer();
+        const imageBuffer = Buffer.from(await imageResponse.arrayBuffer());
         imageBase64 = `data:image/jpeg;base64,${imageBuffer.toString('base64')}`;
       }
     } catch (imgErr) {
