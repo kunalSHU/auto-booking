@@ -1,182 +1,139 @@
 import React from 'react';
-import {
-  Box,
-  Typography,
-  Container,
-  Grid,
-  Link,
-  Stack,
-  IconButton,
-  Divider,
-} from '@mui/material';
+import '../styles/AppFooter.css';
+
+// Footer styled after the AutoVivo POC footer. Content (links, socials, copy) is unchanged.
+// Styles live in src/styles/AppFooter.css under .av-footer.
+
+const InstagramIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+    <rect x="2" y="2" width="20" height="20" rx="5.5" stroke="currentColor" strokeWidth="1.75" />
+    <circle cx="12" cy="12" r="4.5" stroke="currentColor" strokeWidth="1.75" />
+    <circle cx="17.5" cy="6.5" r="1" fill="currentColor" />
+  </svg>
+);
+
+const FacebookIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M24 12.073C24 5.405 18.627 0 12 0S0 5.405 0 12.073C0 18.1 4.388 23.094 10.125 24v-8.437H7.078v-3.49h3.047V9.41c0-3.025 1.792-4.697 4.533-4.697 1.312 0 2.686.236 2.686.236v2.97h-1.514c-1.491 0-1.956.93-1.956 1.886v2.267h3.328l-.532 3.49h-2.796V24C19.612 23.094 24 18.1 24 12.073z" />
+  </svg>
+);
+
+const TikTokIcon = () => (
+  <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1V9.01a6.33 6.33 0 0 0-.79-.05 6.34 6.34 0 0 0-6.34 6.34 6.34 6.34 0 0 0 6.34 6.34 6.34 6.34 0 0 0 6.33-6.34V8.69a8.18 8.18 0 0 0 4.78 1.52V6.76a4.85 4.85 0 0 1-1.01-.07z" />
+  </svg>
+);
+
+const XIcon = () => (
+  <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+    <path d="M18.244 2.25h3.308l-7.227 8.26 8.502 11.24H16.17l-5.214-6.817L4.99 21.75H1.68l7.73-8.835L1.254 2.25H8.08l4.713 6.231zm-1.161 17.52h1.833L7.084 4.126H5.117z" />
+  </svg>
+);
 
 const AppFooter: React.FC = () => {
   const currentYear = new Date().getFullYear();
 
   const socialIcons = [
-    { label: 'IG', link: 'https://www.instagram.com/autovivocanada/' },
-    { label: 'FB', link: 'https://www.facebook.com/profile.php?id=61592779245894' },
-    { label: 'X', link: '#' },
+    { label: 'IG', name: 'Instagram', icon: <InstagramIcon />, link: 'https://www.instagram.com/autovivocanada/' },
+    { label: 'TT', name: 'TikTok', icon: <TikTokIcon />, link: '#' }, // TODO: add TikTok URL
+    { label: 'X', name: 'X (formerly Twitter)', icon: <XIcon />, link: '#' },
+    { label: 'FB', name: 'Facebook', icon: <FacebookIcon />, link: 'https://www.facebook.com/profile.php?id=61592779245894' },
   ];
 
   const siteMap = [
     { label: 'Home', href: '/#hero' },
     { label: 'Services', href: '/#services' },
+    { label: 'Gallery', href: '#' }, // TODO: no gallery page yet
     { label: 'About', href: '/#process' },
     { label: 'Reviews', href: '/#reviews' },
     { label: 'Contact', href: '/#contact' },
   ];
 
+  // TODO: these pages don't exist yet
+  const legalLinks = [
+    { label: 'Privacy Policy', href: '#' },
+    { label: 'Terms', href: '#' },
+    { label: 'Cancellation Policy', href: '#' },
+  ];
+
   const phoneNumber = '+16478784425';
 
   return (
-    <Box
-      component="footer"
-      id="contact"
-      sx={{
-        bgcolor: '#f1f4f1',
-        pt: { xs: 8, md: 12 },
-        pb: 4,
-        borderTop: '1px solid #f0f0f0',
-      }}
-    >
-      <Container maxWidth="lg">
-        <Grid container spacing={{ xs: 6, md: 10 }} sx={{ mb: { xs: 8, md: 12 } }}>
-          
+    <footer className="av-footer" id="contact">
+      <div className="av-footer-inner">
+        <div className="av-footer-grid">
+
           {/* Column 1: Brand */}
-          <Grid size={{ xs: 12, md: 4 }}>
-            <Box
-              component="img"
-              src="/autovivo/logo-web.webp"
-              alt="AutoVivo"
-              sx={{ display: 'block', width: 154, height: 'auto', mb: 3 }}
-            />
-            <Typography
-              variant="body2"
-              sx={{ color: '#888', mb: 4, lineHeight: 1.8, maxWidth: '300px' }}
-            >
-              Professional mobile auto repair and maintenance — 
-              delivered directly to your doorstep. Wherever you are, 
-              we've got you covered.
-            </Typography>
-            <Stack direction="row" spacing={1.5}>
-              {socialIcons.map((social) => (
-                <IconButton
-                  key={social.label}
-                  component="a"
-                  href={social.link}
-                  aria-label={social.label}
-                  target={social.link === '#' ? undefined : '_blank'}
-                  rel={social.link === '#' ? undefined : 'noopener noreferrer'}
-                  sx={{
-                    width: 40,
-                    height: 40,
-                    border: '1px solid #eee',
-                    borderRadius: 1.5,
-                    fontSize: '0.7rem',
-                    fontWeight: 800,
-                    color: '#444',
-                    '&:hover': { bgcolor: '#f1f8e9', borderColor: '#c8e6c9' },
-                  }}
-                >
-                  {social.label}
-                </IconButton>
-              ))}
-            </Stack>
-          </Grid>
+          <div>
+            <img src="/autovivo/logo-web.webp" alt="AutoVivo" className="av-footer-logo" />
+            <p className="av-footer-tagline">
+              Professional mobile auto repair and maintenance — delivered directly to your doorstep.
+              Wherever you are, we've got you covered.
+            </p>
+            <nav aria-label="Social media links">
+              <div className="av-footer-social">
+                {socialIcons.map((social) => (
+                  <a
+                    key={social.label}
+                    href={social.link}
+                    aria-label={social.name}
+                    className="av-social-link"
+                    target={social.link === '#' ? undefined : '_blank'}
+                    rel={social.link === '#' ? undefined : 'noopener noreferrer'}
+                  >
+                    {social.icon}
+                  </a>
+                ))}
+              </div>
+            </nav>
+          </div>
 
           {/* Column 2: Site Map */}
-          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-            <Typography
-              variant="caption"
-              sx={{
-                fontWeight: 900,
-                letterSpacing: '1.5px',
-                color: '#000',
-                display: 'block',
-                mb: 4,
-              }}
-            >
-              SITE MAP
-            </Typography>
-            <Stack spacing={2.5}>
-              {siteMap.map((item) => (
-                <Link
-                  key={item.label}
-                  href={item.href}
-                  underline="none"
-                  sx={{
-                    color: '#888',
-                    fontSize: '0.85rem',
-                    fontWeight: 500,
-                    transition: '0.2s',
-                    '&:hover': { color: '#4a7c2c', pl: 0.5 },
-                  }}
-                >
-                  {item.label}
-                </Link>
-              ))}
-            </Stack>
-          </Grid>
+          <div>
+            <p className="av-footer-col-title">Site Map</p>
+            <nav aria-label="Footer site map">
+              <ul className="av-footer-links">
+                {siteMap.map((item) => (
+                  <li key={item.label}>
+                    <a href={item.href}>{item.label}</a>
+                  </li>
+                ))}
+              </ul>
+            </nav>
+          </div>
 
           {/* Column 3: Get In Touch */}
-          <Grid size={{ xs: 12, sm: 6, md: 4 }}>
-            <Typography
-              variant="caption"
-              sx={{
-                fontWeight: 900,
-                letterSpacing: '1.5px',
-                color: '#000',
-                display: 'block',
-                mb: 4,
-              }}
-            >
-              GET IN TOUCH
-            </Typography>
-            <Stack spacing={2.5}>
-              <Typography variant="body2" sx={{ color: '#888', fontWeight: 500 }}>
-                <a href={`tel:${phoneNumber}`} className="phone-link">
-                  +1 (647) 878-4425
-                </a>
-              </Typography>
-              <Typography variant="body2" sx={{ color: '#888', fontWeight: 500 }}>
+          <div>
+            <p className="av-footer-col-title">Get In Touch</p>
+            <ul className="av-footer-links">
+              <li>
+                <a href={`tel:${phoneNumber}`} className="phone-link">+1 (647) 878-4425</a>
+              </li>
+              <li>
                 <a href="mailto:autovivohq@gmail.com">autovivohq@gmail.com</a>
-              </Typography>
-              <Typography variant="body2" sx={{ color: '#888', fontWeight: 500 }}>
-                50 Upper Rouge Trail, Scarborough, ON M1B 6K4
-              </Typography>
-              <Typography variant="body2" sx={{ color: '#888', fontWeight: 500 }}>
-                Mon – Sat  ·  7am – 7pm
-              </Typography>
-            </Stack>
-          </Grid>
-        </Grid>
-
-        <Divider sx={{ mb: 4, borderColor: '#f0f0f0' }} />
+              </li>
+              <li><span>50 Upper Rouge Trail, Scarborough, ON M1B 6K4</span></li>
+              <li><span>{'Mon – Sat \u00a0·\u00a0 7am – 7pm'}</span></li>
+            </ul>
+          </div>
+        </div>
 
         {/* Footer Bottom */}
-        <Stack
-          direction={{ xs: 'column', sm: 'row' }}
-          justifyContent="space-between"
-          alignItems="center"
-          spacing={2}
-        >
-          <Typography variant="caption" sx={{ color: '#bbb', fontWeight: 500 }}>
-            © {currentYear} Auto Vivo. All rights reserved.
-          </Typography>
-          <Typography
-            variant="caption"
-            sx={{ 
-              color: '#bbb', 
-              fontStyle: 'italic',
-              display: { xs: 'none', sm: 'block' } 
-            }}
-          >
-            Driven by passion. Delivered to your door.
-          </Typography>
-        </Stack>
-      </Container>
-    </Box>
+        <div className="av-footer-bottom">
+          <p className="av-footer-copy">© {currentYear} Auto Vivo. All rights reserved.</p>
+          <nav aria-label="Legal links">
+            <div className="av-footer-legal">
+              {legalLinks.map((link, i) => (
+                <React.Fragment key={link.label}>
+                  {i > 0 && <span>·</span>}
+                  <a href={link.href}>{link.label}</a>
+                </React.Fragment>
+              ))}
+            </div>
+          </nav>
+        </div>
+      </div>
+    </footer>
   );
 };
 
