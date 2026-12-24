@@ -1,22 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import {
-  Box,
-  Typography,
-  TextField,
-  Button,
-  Stack,
-  InputAdornment,
-  Paper,
-  List,
-  RadioGroup,
-  FormControlLabel,
-  Radio,
-} from '@mui/material';
-import HomeOutlinedIcon from '@mui/icons-material/HomeOutlined';
-import LocationOnIcon from '@mui/icons-material/LocationOn';
-import BuildOutlinedIcon from '@mui/icons-material/BuildOutlined';
-import ServiceLocationIcon from '../../icons/ServiceLocationIcon';
-import DropOffInformationBanner from '../../banners/dropOffInformationBanner';
+import { HomeIcon, PinIcon, StepHeading, WrenchIcon } from './PocIcons';
 import { v4 as uuidv4 } from 'uuid';
 
 interface IProps {
@@ -89,208 +72,99 @@ const UserAddress: React.FC<IProps> = (props) => {
   }
 
   return (
-    <Box sx={{ 
-      /* Ensures the Paper container stays the same size regardless of content */
-      minHeight: '540px', 
-      display: 'flex', 
-      flexDirection: 'column',
-      position: 'relative' // Needed for absolute banner positioning
-    }}>
-      
+    <div>
       {/* 1. Header Section */}
-      <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 4 }}>
-        <ServiceLocationIcon size={64} />
-        <Box>
-          <Typography sx={{ fontWeight: 800, fontSize: '1.25rem', fontFamily: 'serif' }}>
-            Service Location
-          </Typography>
-          <Typography variant="body2" sx={{ color: '#888' }}>
-            Where should we perform the service?
-          </Typography>
-        </Box>
-      </Stack>
+      <StepHeading icon={<PinIcon />} title="Where should we come to?" subtitle="Choose your service location" />
 
-      {/* 3. Radio Options Section */}
-      <Typography variant="caption" sx={{ fontWeight: 900, color: '#bdbdbd', mb: 2, display: 'block', letterSpacing: '1px' }}>
-        ADDRESS TYPE
-      </Typography>
-      
-      <RadioGroup value={addressType} onChange={(e) => radioButtonClicked(e.target.value)} sx={{ mb: 4 }}>
-        <Stack spacing={1.5}>
-          {[
-            { id: 'Home', title: 'MY HOME', sub: 'We come to your home address', icon: <HomeOutlinedIcon sx={{ fontSize: '1.1rem', color: '#4a7c2c' }} /> },
-            { id: 'Work', title: 'ANOTHER LOCATION', sub: 'Office, parking lot, or any other address', icon: <LocationOnIcon sx={{ fontSize: '1.1rem', color: '#d32f2f' }} /> },
-            { id: 'Other', title: 'DROP OFF AT AUTOVIVO SHOP', sub: '123 Road Dr. - bring your vehicle to us', icon: <BuildOutlinedIcon sx={{ fontSize: '1rem', color: '#757575' }} /> },
-          ].map((item) => {
-            const isSelected = addressType === item.id;
-            return (
-              <Box 
-                key={item.id}
-                onClick={() => radioButtonClicked(item.id)}
-                sx={{ 
-                  display: 'flex', alignItems: 'center', px: 2.5, py: 2, cursor: 'pointer', borderRadius: '12px',
-                  border: '1px solid', borderColor: isSelected ? '#4a7c2c' : '#eeeeee',
-                  bgcolor: isSelected ? '#f1f8e9' : 'transparent', transition: '0.2s ease',
-                }}
-              >
-                <FormControlLabel 
-                  value={item.id} 
-                  sx={{ width: '100%', m: 0, alignItems: 'center' }}
-                  control={<Radio sx={{ color: '#e0e0e0', mr: 1, '&.Mui-checked': { color: '#4a7c2c' } }} />} 
-                  label={
-                    <Box>
-                      <Stack direction="row" alignItems="center" spacing={0.8}>
-                        {item.icon}
-                        <Typography sx={{ fontWeight: 900, color: isSelected ? '#1b5e20' : '#1a1a1a', fontSize: '0.85rem', letterSpacing: '1px' }}>
-                          {item.title}
-                        </Typography>
-                      </Stack>
-                      <Typography sx={{ fontWeight: 500, color: isSelected ? '#4a7c2c' : '#888', fontSize: '0.75rem', mt: 0.5, ml: 3 }}>
-                        {item.sub}
-                      </Typography>
-                    </Box>
-                  } 
-                />
-              </Box>
-            );
-          })}
-        </Stack>
-      </RadioGroup>
+      {/* 2. Radio Options Section */}
+      <div className="radio-group" role="radiogroup" aria-label="Service location type">
+        {[
+          { id: 'Home', title: 'My Home', sub: 'We come to your home address', icon: <HomeIcon /> },
+          { id: 'Work', title: 'Another Location', sub: 'Office, parking lot, or any other address', icon: <PinIcon /> },
+          { id: 'Other', title: 'Drop off at AutoHub Shop', sub: '123 Road Dr. — bring your vehicle to us', icon: <WrenchIcon /> },
+        ].map((item) => {
+          const isSelected = addressType === item.id;
+          return (
+            <label key={item.id} className={`radio-option${isSelected ? ' selected' : ''}`}>
+              <input
+                type="radio"
+                name="locationType"
+                value={item.id}
+                checked={isSelected}
+                onChange={() => radioButtonClicked(item.id)}
+              />
+              <div className="radio-option-body">
+                <span className="radio-option-label">{item.icon}{item.title}</span>
+                <span className="radio-option-sub">{item.sub}</span>
+              </div>
+            </label>
+          );
+        })}
+      </div>
 
-      {/* 4. Full Address Input */}
-      <Typography variant="caption" sx={{ fontWeight: 900, color: '#bdbdbd', mb: 1, display: 'block', letterSpacing: '1px' }}>
-        FULL ADDRESS
-      </Typography>
-      <Box sx={{ position: 'relative', mb: 2 }}>
-        <TextField
-          fullWidth
+      {/* 3. Full Address Input */}
+      <div className="form-group">
+        <label className="form-label" htmlFor="full-address">Full Address <span className="req">*</span></label>
+        <textarea
+          id="full-address"
+          className="form-input"
+          rows={3}
+          autoComplete="street-address"
           disabled={fullAddressDisabled}
-          placeholder={fullAddressDisabled ? "Car Drop-Off - AutoHub Shop, 123 Road Dr." : "Enter your street address..."}
+          placeholder={fullAddressDisabled ? "Car Drop-Off - AutoHub Shop, 123 Road Dr." : "e.g. 456 Maple Ave, Toronto, ON M4B 1B4"}
           value={fullAddress || queryAddress}
           onChange={(e) => addressSelection(e)}
-          InputProps={{
-            startAdornment: (
-              <InputAdornment position="start">
-                <LocationOnIcon sx={{ color: '#4a7c2c' }} />
-              </InputAdornment>
-            ),
-          }}
-          sx={{
-            '& .MuiOutlinedInput-root': {
-              borderRadius: '12px', bgcolor: '#fafafa',
-              '& fieldset': { borderColor: '#eee' },
-              '&:hover fieldset': { borderColor: '#4a7c2c' },
-              '&.Mui-focused fieldset': { borderColor: '#4a7c2c' },
-            }
-          }}
         />
         {suggesstions && suggesstions.length > 0 && (
-          <Paper elevation={3} sx={{
-            position: 'absolute',
-            top: '100%',
-            left: 0,
-            right: 0,
-            zIndex: 10,
-            mt: 0.5,
-            borderRadius: '12px',
-            overflow: 'hidden'
-          }}>
-            <List disablePadding sx={{ 
-              pb: 0.5,
-              maxHeight: '240px', // Set a max height for the list
-              overflowY: 'auto'   // Make it scrollable when content overflows
-            }}>
-              {suggesstions.map((suggestion: any, index: number) => (
-                <Box
-                  key={index}
-                  onClick={() => {
-                    const newAddress = `${suggestion.name}, ${suggestion.place}`;
-                    setFullAddress(newAddress); // Set the final address for display and submission
-                    setQueryAddress('');      // Clear the search query to prevent re-fetching
-                    setSuggestions([]);       // Hide suggestions dropdown
-                  }}
-                  sx={{
-                    p: 2,
-                    cursor: 'pointer',
-                    '&:hover': { bgcolor: '#f5f5f5' }
-                  }}
-                >
-                  <Typography sx={{ fontWeight: 700 }}>{suggestion.name}</Typography>
-                  <Typography variant="body2" sx={{ color: '#888' }}>{suggestion.place}</Typography>
-                </Box>
-              ))}
-            </List>
-          </Paper>
+          <div className="suggestions">
+            {suggesstions.map((suggestion: any, index: number) => (
+              <div
+                key={index}
+                className="suggestion"
+                onClick={() => {
+                  const newAddress = `${suggestion.name}, ${suggestion.place}`;
+                  setFullAddress(newAddress); // Set the final address for display and submission
+                  setQueryAddress('');      // Clear the search query to prevent re-fetching
+                  setSuggestions([]);       // Hide suggestions dropdown
+                }}
+              >
+                <div className="suggestion-name">{suggestion.name}</div>
+                <div className="suggestion-place">{suggestion.place}</div>
+              </div>
+            ))}
+          </div>
         )}
-      </Box>
+        <span className="form-hint">Enter your complete street address including city and postal code</span>
+      </div>
 
-      {/* BANNER FIX: By using absolute positioning, the banner sits ON TOP 
-          of the space instead of pushing the box bigger. */}
-      <Box sx={{ height: '80px', position: 'relative', mt: 1 }}>
-        {addressType === 'Other' && (
-          <Box sx={{ 
-            position: 'absolute', 
-            top: 0, 
-            left: 0, 
-            width: '100%', 
-            zIndex: 2,
-            animation: 'fadeIn 0.2s ease-in' 
-          }}>
-            <DropOffInformationBanner />
-          </Box>
-        )}
-      </Box>
+      {/* 4. Shop notice */}
+      {addressType === 'Other' && (
+        <div className="shop-notice">
+          &#x2139;&#xfe0f; &nbsp;By selecting this option you confirm you'll drop off your vehicle at our shop. Our team will contact you with drop-off instructions.
+        </div>
+      )}
 
       {/* 5. Footer Buttons */}
-      <Box sx={{ mt: 'auto', pt: 4, borderTop: '1px solid #f5f5f5' }}>
-        <Stack direction="row" spacing={2}>
-          <Button 
-            fullWidth 
-            onClick={props.handleBack}
-            variant="text"
-            sx={{ 
-              textTransform: 'uppercase',
-              color: '#444',
-              fontWeight: 700,
-              fontSize: '0.85rem',
-              letterSpacing: '0.5px',
-              px: 3,
-              py: 1.5,
-              borderRadius: '6px',
-              border: '1px solid #e0e0e0',
-              bgcolor: 'white',
-              '&:hover': { bgcolor: '#f5f5f5', borderColor: '#cccccc' },
-            }}
-          >
-            ← BACK
-          </Button>
-          <Button 
-            fullWidth 
+      <div className="step-actions">
+        <button type="button" className="btn btn-ghost btn-md" onClick={props.handleBack}>
+          &#8592; Back
+        </button>
+        <div className="step-actions-right">
+          <button
+            type="button"
+            className="btn btn-primary btn-md"
             disabled={(addressType !== 'Other' && !fullAddress.trim())}
             onClick={() => {
               const finalAddr = addressType === 'Other' ? "Car Drop-Off - AutoHub Shop, 123 Road Dr." : fullAddress;
               props.setUserInformation({ ...props.userInformation, address: finalAddr }); 
               props.handleNext();
             }}
-            variant="contained" 
-            sx={{ 
-              textTransform: 'uppercase',
-              bgcolor: '#4a6b36',
-              fontWeight: 700,
-              fontSize: '0.85rem',
-              letterSpacing: '0.5px',
-              px: 3,
-              py: 1.5,
-              borderRadius: '6px',
-              boxShadow: 'none',
-              '&:hover': { bgcolor: '#3b542b', boxShadow: 'none' },
-            }}
           >
-            CONTINUE →
-          </Button>
-        </Stack>
-      </Box>
-    </Box>
+            Continue &#8594;
+          </button>
+        </div>
+      </div>
+    </div>
   );
 };
 

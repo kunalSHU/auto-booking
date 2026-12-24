@@ -1,10 +1,7 @@
 import React from 'react';
-import { Box, Button, TextField, Typography, Stack } from '@mui/material';
-import PersonIcon from '@mui/icons-material/Person';
-import ArrowBackIcon from '@mui/icons-material/ArrowBack';
-import ArrowForwardIcon from '@mui/icons-material/ArrowForward';
 import { Field, Form, Formik } from 'formik';
 import * as Yup from 'yup';
+import { StepHeading, UserIcon } from './PocIcons';
 
 interface IProps {
     onBack: () => void;
@@ -21,32 +18,6 @@ interface IProps {
     selectedTime: string | null;
 }
 
-// Visual styling variables mapped directly from the screenshot template
-const colors = {
-    primaryGreen: '#4a6b36',
-    darkText: '#111111',
-    labelGray: '#444444',
-    subtextGray: '#888888',
-    borderGray: '#e0e0e0',
-    bgLight: '#fafafa',
-    errorRed: '#d32f2f'
-};
-
-const textFieldStyle = {
-    '& .MuiOutlinedInput-root': {
-        borderRadius: '8px',
-        backgroundColor: colors.bgLight,
-        '& fieldset': { borderColor: colors.borderGray, borderWidth: '1px' },
-        '&:hover fieldset': { borderColor: '#b0b0b0' },
-        '&.Mui-focused fieldset': { borderColor: colors.primaryGreen, borderWidth: '1px' },
-    },
-    '& .MuiInputBase-input': {
-        padding: '16px 14px',
-        fontSize: '1rem',
-        color: colors.darkText
-    }
-};
-
 // Email is now optional to match the design
 const validationSchema = Yup.object({
     fullName: Yup.string().required('Required'),
@@ -56,24 +27,9 @@ const validationSchema = Yup.object({
 
 const UserInformation: React.FC<IProps> = (props) => {
     return (
-        <Box sx={{ width: '100%', maxWidth: '640px', mx: 'auto', p: 1 }}>
+        <div>
             {/* 1. Header Section */}
-            <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 4 }}>
-                <Box sx={{
-                    bgcolor: '#eaf2e8', p: 1.2, borderRadius: '8px',
-                    display: 'flex', alignItems: 'center', justifyContent: 'center'
-                }}>
-                    <PersonIcon sx={{ color: colors.primaryGreen, fontSize: '1.4rem' }} />
-                </Box>
-                <Box>
-                    <Typography sx={{ fontWeight: 700, fontSize: '1.35rem', color: colors.darkText, lineHeight: 1.2 }}>
-                        Your Information
-                    </Typography>
-                    <Typography variant="body2" sx={{ color: colors.subtextGray, mt: 0.5 }}>
-                        We'll use this to confirm your appointment
-                    </Typography>
-                </Box>
-            </Stack>
+            <StepHeading icon={<UserIcon />} title="Your Information" subtitle="We'll use this to confirm your appointment" />
 
             {/* 2. Form Section */}
             <Formik
@@ -90,122 +46,82 @@ const UserInformation: React.FC<IProps> = (props) => {
                 }}
             >
                 {({ errors, touched }) => (
-                    <Form style={{ display: 'flex', flexDirection: 'column' }}>
-                        <Stack spacing={3.5} sx={{ mb: 5 }}>
-                            
+                    <Form noValidate>
+                        <div className="form-stack">
+
                             {/* Full Name */}
-                            <Box>
-                                <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, color: colors.labelGray, mb: 1.2 }}>
-                                    FULL NAME <span style={{ color: colors.errorRed }}>*</span>
-                                </Typography>
+                            <div className="form-group">
+                                <label className="form-label" htmlFor="user-name">Full Name <span className="req">*</span></label>
                                 <Field
-                                    as={TextField}
+                                    id="user-name"
                                     name="fullName"
-                                    fullWidth
-                                    error={touched.fullName && Boolean(errors.fullName)}
-                                    helperText={touched.fullName && errors.fullName}
-                                    sx={textFieldStyle}
+                                    type="text"
+                                    placeholder="John Smith"
+                                    autoComplete="name"
+                                    className={`form-input${touched.fullName && errors.fullName ? ' input-error' : ''}`}
                                 />
-                            </Box>
+                                {touched.fullName && errors.fullName && <span className="form-error">{errors.fullName}</span>}
+                            </div>
 
                             {/* Phone Number */}
-                            <Box>
-                                <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, color: colors.labelGray, mb: 1.2 }}>
-                                    PHONE NUMBER <span style={{ color: colors.errorRed }}>*</span>
-                                </Typography>
+                            <div className="form-group">
+                                <label className="form-label" htmlFor="user-phone">Phone Number <span className="req">*</span></label>
                                 <Field
-                                    as={TextField}
+                                    id="user-phone"
                                     name="phoneNumber"
-                                    fullWidth
-                                    error={touched.phoneNumber && Boolean(errors.phoneNumber)}
-                                    helperText={touched.phoneNumber && errors.phoneNumber}
-                                    sx={textFieldStyle}
+                                    type="tel"
+                                    placeholder="647-555-0123"
+                                    autoComplete="tel"
+                                    className={`form-input${touched.phoneNumber && errors.phoneNumber ? ' input-error' : ''}`}
                                 />
-                                <Typography sx={{ fontSize: '0.75rem', color: colors.subtextGray, mt: 1, pl: 0.2 }}>
-                                    Format: 647-555-0123 — we'll send SMS confirmation here
-                                </Typography>
-                            </Box>
+                                <span className="form-hint">Format: 647-555-0123 &mdash; we'll send SMS confirmation here</span>
+                                {touched.phoneNumber && errors.phoneNumber && <span className="form-error">{errors.phoneNumber}</span>}
+                            </div>
 
                             {/* Email Address */}
-                            <Box>
-                                <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, color: colors.labelGray, mb: 1.2 }}>
-                                    EMAIL ADDRESS <span style={{ color: colors.subtextGray, fontWeight: 500 }}>(Optional)</span>
-                                </Typography>
+                            <div className="form-group">
+                                <label className="form-label" htmlFor="user-email">Email Address <span className="opt">(Optional)</span></label>
                                 <Field
-                                    as={TextField}
+                                    id="user-email"
                                     name="email"
-                                    fullWidth
-                                    error={touched.email && Boolean(errors.email)}
-                                    helperText={touched.email && errors.email}
-                                    sx={textFieldStyle}
+                                    type="email"
+                                    placeholder="john@example.com"
+                                    autoComplete="email"
+                                    className={`form-input${touched.email && errors.email ? ' input-error' : ''}`}
                                 />
-                                <Typography sx={{ fontSize: '0.75rem', color: colors.subtextGray, mt: 1, pl: 0.2 }}>
-                                    If provided, we'll also send confirmation by email
-                                </Typography>
-                            </Box>
+                                <span className="form-hint">If provided, we'll also send confirmation by email</span>
+                                {touched.email && errors.email && <span className="form-error">{errors.email}</span>}
+                            </div>
 
                             {/* Additional Notes */}
-                            <Box>
-                                <Typography sx={{ fontSize: '0.78rem', fontWeight: 700, color: colors.labelGray, mb: 1.2 }}>
-                                    ADDITIONAL NOTES <span style={{ color: colors.subtextGray, fontWeight: 500 }}>(Optional)</span>
-                                </Typography>
+                            <div className="form-group">
+                                <label className="form-label" htmlFor="user-notes">Additional Notes <span className="opt">(Optional)</span></label>
                                 <Field
-                                    as={TextField}
+                                    as="textarea"
+                                    id="user-notes"
                                     name="additionalNotes"
-                                    fullWidth
-                                    multiline
-                                    rows={4}
-                                    sx={textFieldStyle}
+                                    rows={3}
+                                    placeholder="e.g. Gate code is #1234, please call on arrival, vehicle is a 2021 Honda Civic..."
+                                    className="form-input"
                                 />
-                            </Box>
-                        </Stack>
+                            </div>
+                        </div>
 
                         {/* 3. Actions Footer Area */}
-                        <Box sx={{ pt: 2, display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-                            <Button 
-                                onClick={props.onBack}
-                                variant="text"
-                                startIcon={<ArrowBackIcon fontSize="small" />}
-                                sx={{ 
-                                    textTransform: 'uppercase',
-                                    color: '#444', 
-                                    fontWeight: 700,
-                                    fontSize: '0.85rem',
-                                    letterSpacing: '0.5px',
-                                    px: 2,
-                                    py: 1,
-                                    border: '1px solid #e0e0e0',
-                                    borderRadius: '6px',
-                                    '&:hover': { bgcolor: '#f5f5f5', borderColor: '#cccccc' }
-                                }}
-                            >
-                                Back
-                            </Button>
-                            
-                            <Button 
-                                type="submit"
-                                variant="contained"
-                                endIcon={<ArrowForwardIcon fontSize="small" />}
-                                sx={{ 
-                                    textTransform: 'uppercase',
-                                    bgcolor: colors.primaryGreen, 
-                                    fontWeight: 700, 
-                                    fontSize: '0.85rem',
-                                    letterSpacing: '0.5px',
-                                    px: 3, 
-                                    py: 1.5,
-                                    borderRadius: '6px',
-                                    boxShadow: 'none',
-                                    '&:hover': { bgcolor: '#3b542b', boxShadow: 'none' }
-                                }}
-                            >
-                                Review Booking
-                            </Button>
-                        </Box>
+                        <div className="step-actions">
+                            <button type="button" className="btn btn-ghost btn-md" onClick={props.onBack}>
+                                &#8592; Back
+                            </button>
+                            <div className="step-actions-right">
+                                <button type="submit" className="btn btn-primary btn-md">
+                                    Review Booking &#8594;
+                                </button>
+                            </div>
+                        </div>
                     </Form>
                 )}
             </Formik>
-        </Box>
+        </div>
     );
 };
 

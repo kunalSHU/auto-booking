@@ -1,9 +1,7 @@
-import { Box, Button, Typography, Stack } from '@mui/material';
-import AccessTimeIcon from '@mui/icons-material/AccessTime';
-import WarningAmberOutlinedIcon from '@mui/icons-material/WarningAmberOutlined';
 import React from 'react';
 import customParseFormat from 'dayjs/plugin/customParseFormat';
 import dayjs, { Dayjs } from 'dayjs';
+import { ClockIcon, StepHeading, WarningIcon } from './PocIcons';
 
 dayjs.extend(customParseFormat);
 
@@ -60,7 +58,7 @@ const TimeSelection: React.FC<ITimeSelectionProps> = (props) => {
 
     const sections = [
         {
-            label: 'EVENING',
+            label: 'Evening',
             times: [
                 { time: '6:00 PM', disabled: isSlotDisabled('6:00 PM') },
                 { time: '6:30 PM', disabled: isSlotDisabled('6:30 PM') },
@@ -74,124 +72,62 @@ const TimeSelection: React.FC<ITimeSelectionProps> = (props) => {
     ];
 
     return (
-        <Box sx={{ 
-            display: 'flex',
-            flexDirection: 'column',
-            width: '100%' 
-        }}>
+        <div>
             {/* 1. Header Section */}
-            <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: 2.5 }}>
-                <Box sx={{
-                    bgcolor: '#e8f5e9', p: 1.25, borderRadius: '12px',
-                    display: 'flex', border: '1px solid #c8e6c9'
-                }}>
-                    <AccessTimeIcon sx={{ color: '#4a7c2c', fontSize: '1.4rem' }} />
-                </Box>
-                <Box>
-                    <Typography sx={{ fontWeight: 800, fontSize: '1.35rem' }}>
-                        Select a Time
-                    </Typography>
-                    <Typography variant="body2" sx={{ color: '#888', fontWeight: 500 }}>
-                        Weekday hours: 10:00 AM – 9:30 PM
-                    </Typography>
-                </Box>
-            </Stack>
+            <StepHeading icon={<ClockIcon />} title="Select a Time" subtitle="Weekday hours: 10:00 AM – 9:30 PM" />
 
             {/* 2. Warning Notice Banner */}
-            <Box sx={{
-                bgcolor: '#fffbf0',
-                border: '1px solid #fce8bd',
-                borderRadius: '12px',
-                p: 2,
-                mb: 3,
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: 1.5
-            }}>
-                <WarningAmberOutlinedIcon sx={{ color: '#c07d2a', fontSize: '1.25rem', mt: '1px' }} />
-                <Typography sx={{ fontSize: '0.85rem', color: '#9a6118', fontWeight: 500, lineHeight: 1.4 }}>
-                    Weekday slots between 10:00 AM and 5:30 PM are temporarily unavailable. Evening and weekend slots are open.
-                </Typography>
-            </Box>
+            <div className="weekday-notice" role="note">
+                <WarningIcon />
+                <span>Weekday slots between 10:00 AM and 5:30 PM are temporarily unavailable. Evening and weekend slots are open.</span>
+            </div>
 
             {/* 3. Time Sections */}
-            <Box sx={{ flexGrow: 1, pr: 1 }}>
-                {sections.map((section) => (
-                    <Box key={section.label} sx={{ mb: 3 }}>
-                        <Typography variant="caption" sx={{ 
-                            fontWeight: 900, 
-                            color: '#bdbdbd', 
-                            mb: 1.5, 
-                            display: 'block', 
-                            letterSpacing: '1px' 
-                        }}>
-                            {section.label}
-                        </Typography>
-                        <Box sx={{ 
-                            display: 'grid', 
-                            gridTemplateColumns: { xs: 'repeat(2, 1fr)', sm: 'repeat(4, 1fr)' }, 
-                            gap: 1.5 
-                        }}>
-                            {section.times.map((time) => {
-                                const isSelected = props.selectedTime === time.time;
-                                return (
-                                    <Button
-                                        key={time.time}
-                                        disabled={time.disabled}
-                                        variant="outlined"
-                                        onClick={() => props.setSelectedTime(time.time)}
-                                        sx={{
-                                            py: 1.25,
-                                            borderRadius: '8px',
-                                            fontWeight: 700,
-                                            fontSize: '0.85rem',
-                                            border: '1px solid',
-                                            borderColor: isSelected ? '#4a7c2c' : '#e0e0e0',
-                                            bgcolor: isSelected ? '#4a7c2c' : '#fff',
-                                            color: isSelected ? '#fff' : '#1a1a1a',
-                                            boxShadow: isSelected ? '0px 2px 6px rgba(74,124,44,0.3)' : 'none',
-                                            '&:hover': {
-                                                borderColor: '#4a7c2c',
-                                                bgcolor: isSelected ? '#3f6b25' : '#f9fbf8',
-                                            }
-                                        }}
-                                    >
-                                        {time.time}
-                                    </Button>
-                                );
-                            })}
-                        </Box>
-                    </Box>
-                ))}
-            </Box>
+            {sections.map((section) => (
+                <div key={section.label} className="time-section">
+                    <div className="time-section-header">
+                        <span className="time-section-label">{section.label}</span>
+                        <div className="time-section-line" />
+                    </div>
+                    <div className="time-grid">
+                        {section.times.map((time) => {
+                            const isSelected = props.selectedTime === time.time;
+                            return (
+                                <button
+                                    type="button"
+                                    key={time.time}
+                                    disabled={time.disabled}
+                                    aria-pressed={isSelected}
+                                    className={`time-slot${isSelected ? ' selected' : ''}`}
+                                    onClick={() => props.setSelectedTime(time.time)}
+                                >
+                                    {time.time}
+                                </button>
+                            );
+                        })}
+                    </div>
+                </div>
+            ))}
 
             {/* 4. Footer Buttons */}
             {!props.hideNavigation && (
-                <Box sx={{ pt: 3, borderTop: '1px solid #f5f5f5' }}>
-                    <Stack direction="row" spacing={2}>
-                        <Button 
-                            fullWidth 
-                            onClick={props.onBack}
-                            sx={{ py: 1.5, borderRadius: '12px', color: '#666', fontWeight: 800, bgcolor: '#f5f5f5' }}
-                        >
-                            BACK
-                        </Button>
-                        <Button 
-                            fullWidth 
+                <div className="step-actions">
+                    <button type="button" className="btn btn-ghost btn-md" onClick={props.onBack}>
+                        &#8592; Back
+                    </button>
+                    <div className="step-actions-right">
+                        <button
+                            type="button"
+                            className="btn btn-primary btn-md"
                             disabled={!props.selectedTime}
                             onClick={props.nextToYourInformation}
-                            variant="contained" 
-                            sx={{ 
-                                py: 1.5, borderRadius: '12px', bgcolor: '#4a7c2c', color: '#fff', boxShadow: 'none',
-                                fontWeight: 800, '&:hover': { bgcolor: '#3f6b25' }
-                            }}
                         >
-                            CONTINUE →
-                        </Button>
-                    </Stack>
-                </Box>
+                            Continue &#8594;
+                        </button>
+                    </div>
+                </div>
             )}
-        </Box>
+        </div>
     );
 };
 

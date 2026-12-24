@@ -1,13 +1,110 @@
 import React from 'react';
-import { Box, Button, Typography, Stack, IconButton } from '@mui/material';
-import CalendarMonthIcon from '@mui/icons-material/CalendarMonth';
 import { LocalizationProvider } from '@mui/x-date-pickers/LocalizationProvider';
 import { AdapterDayjs } from '@mui/x-date-pickers/AdapterDayjs';
-import ChevronLeft from '@mui/icons-material/ChevronLeft';
-import ChevronRight from '@mui/icons-material/ChevronRight';
 import { DateCalendar } from '@mui/x-date-pickers/DateCalendar';
 import { Dayjs } from 'dayjs';
 import DateInformation from './dateInformation';
+import { CalendarIcon, StepHeading } from './PocIcons';
+
+// Restyles MUI's DateCalendar to match the POC calendar grid
+// (7 square cells, 4px gap, rounded 8px, green selected state, dot under today).
+const calendarSx = {
+    width: '100%',
+    maxWidth: 'none',
+    height: 'auto',
+    maxHeight: 'none',
+    overflow: 'visible',
+    fontFamily: "'DM Sans', sans-serif",
+    '& .MuiDateCalendar-viewTransitionContainer, & .MuiPickersFadeTransitionGroup-root': {
+        overflow: 'visible',
+    },
+    '& .MuiDayCalendar-root, & .MuiDayCalendar-monthContainer': {
+        width: '100%',
+    },
+    '& .MuiDayCalendar-slideTransition': {
+        width: '100%',
+        minHeight: 0,
+        overflow: 'visible',
+    },
+    '& .MuiDayCalendar-monthContainer': {
+        position: 'relative',
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '4px',
+    },
+    '& .MuiDayCalendar-header': {
+        display: 'grid',
+        gridTemplateColumns: 'repeat(7, 1fr)',
+        gap: '4px',
+        pb: '8px',
+    },
+    '& .MuiDayCalendar-weekDayLabel': {
+        width: 'auto',
+        height: 'auto',
+        m: 0,
+        fontFamily: "'Montserrat', sans-serif",
+        fontSize: '10px',
+        fontWeight: 600,
+        letterSpacing: '0.08em',
+        textTransform: 'uppercase',
+        color: '#66665F',
+    },
+    '& .MuiDayCalendar-weekContainer': {
+        display: 'grid',
+        gridTemplateColumns: 'repeat(7, 1fr)',
+        gap: '4px',
+        m: 0,
+    },
+    '& .MuiPickersDay-root, & .MuiPickersDay-hiddenDaySpacingFiller': {
+        width: '100%',
+        height: 'auto',
+        aspectRatio: '1',
+        m: 0,
+    },
+    '& .MuiPickersDay-root': {
+        borderRadius: '8px',
+        border: '1px solid transparent',
+        fontFamily: "'DM Sans', sans-serif",
+        fontSize: '0.875rem',
+        fontWeight: 500,
+        color: '#3D3D3A',
+        position: 'relative',
+        transition: 'all 150ms',
+        '&:hover': {
+            bgcolor: '#EFEFEB',
+            borderColor: '#E0E0DA',
+            color: '#0A0A08',
+        },
+        '&:focus': { bgcolor: 'transparent' },
+        '&.Mui-disabled:not(.Mui-selected)': {
+            color: '#E0E0DA',
+        },
+        '&.MuiPickersDay-today': {
+            border: '1px solid transparent',
+            color: '#4A7C10',
+            '&::after': {
+                content: '""',
+                position: 'absolute',
+                bottom: '4px',
+                left: '50%',
+                transform: 'translateX(-50%)',
+                width: '4px',
+                height: '4px',
+                borderRadius: '50%',
+                bgcolor: '#4A7C10',
+                opacity: 0.7,
+            },
+        },
+        '&.Mui-selected, &.Mui-selected:hover, &.Mui-selected:focus': {
+            bgcolor: '#4A7C10',
+            color: '#fff',
+            borderColor: '#4A7C10',
+            fontWeight: 700,
+            boxShadow: '0 0 0 3px rgba(74,124,16,0.25)',
+        },
+        '&.Mui-selected::after': { bgcolor: '#fff' },
+    },
+};
 
 interface CalendarProps {
     onNext: () => void;
@@ -20,169 +117,50 @@ const Calendar: React.FC<CalendarProps> = ({ onNext, value, setValue, hideContin
     const isDateSelected = !!value;
 
     return (
-        <Box sx={{ width: '100%', overflowX: 'hidden' }}>
-            <Stack direction="row" spacing={2} alignItems="center" sx={{ mb: { xs: 2, sm: 4 } }}>
-                <Box sx={{
-                    bgcolor: '#e8f5e9', p: 1.5, borderRadius: '12px',
-                    display: 'flex', border: '1px solid #c8e6c9'
-                }}>
-                    <CalendarMonthIcon sx={{ color: '#4a7c2c' }} />
-                </Box>
-                <Box>
-                    <Typography variant="h6" sx={{ fontWeight: 900, fontSize: { xs: '1.1rem', sm: '1.25rem' }, fontFamily: 'serif' }}>
-                        Select a Date
-                    </Typography>
-                    <Typography variant="body2" sx={{ color: '#888' }}>
-                        Choose when you'd like your service
-                    </Typography>
-                </Box>
-            </Stack>
+        <div>
+            <StepHeading icon={<CalendarIcon />} title="Select a Date & Time" subtitle="Choose when you'd like your service" />
 
-            <Box sx={{ width: '100%' }}>
-                <LocalizationProvider dateAdapter={AdapterDayjs}>
-                    <DateCalendar
-                        disablePast
-                        fixedWeekNumber={6}
-                        value={value}
-                        onChange={(newValue) => {
-                            setValue(newValue);
-                        }}
-                        slots={{
-                            calendarHeader: (props) => (
-                                <Stack
-                                    direction="row"
-                                    alignItems="center"
-                                    justifyContent="space-between"
-                                    sx={{ px: 1, mb: 1 }}
-                                >
-                                    <IconButton onClick={() => props.onMonthChange(props.currentMonth.subtract(1, 'month'))} sx={{ bgcolor: '#f5f5f5', borderRadius: '8px' }}>
-                                        <ChevronLeft fontSize="small" />
-                                    </IconButton>
-                                    <Typography sx={{ fontWeight: 900, fontSize: '1.1rem', fontFamily: 'serif' }}>
-                                        {props.currentMonth.format('MMMM YYYY')}
-                                    </Typography>
-                                    <IconButton onClick={() => props.onMonthChange(props.currentMonth.add(1, 'month'))} sx={{ bgcolor: '#f5f5f5', borderRadius: '8px' }}>
-                                        <ChevronRight fontSize="small" />
-                                    </IconButton>
-                                </Stack>
-                            ),
-                        }}
-                        slotProps={{
-                            calendarHeader: { sx: { display: 'none' } }
-                        }}
-                        sx={{
-                            width: '100%',
-                            maxWidth: 'none',
-                            // FIX: Prevent MUI from enforcing fixed 320px height
-                            height: 'auto !important',
-                            minHeight: { xs: '340px', sm: '380px' },
+            <LocalizationProvider dateAdapter={AdapterDayjs}>
+                <DateCalendar
+                    disablePast
+                    fixedWeekNumber={6}
+                    reduceAnimations
+                    dayOfWeekFormatter={(day) => day.format('ddd')}
+                    value={value}
+                    onChange={(newValue) => {
+                        setValue(newValue);
+                    }}
+                    slots={{
+                        calendarHeader: (props) => (
+                            <div className="calendar-nav">
+                                <button type="button" className="cal-nav-btn" aria-label="Previous month" onClick={() => props.onMonthChange(props.currentMonth.subtract(1, 'month'))}>
+                                    &#8249;
+                                </button>
+                                <span className="calendar-month" aria-live="polite">
+                                    {props.currentMonth.format('MMMM YYYY')}
+                                </span>
+                                <button type="button" className="cal-nav-btn" aria-label="Next month" onClick={() => props.onMonthChange(props.currentMonth.add(1, 'month'))}>
+                                    &#8250;
+                                </button>
+                            </div>
+                        ),
+                    }}
+                    sx={calendarSx}
+                />
+            </LocalizationProvider>
 
-                            '& .MuiDayCalendar-root': {
-                                width: '100%',
-                                maxWidth: 'none',
-                            },
-                            // FIX: Force slide transition container to fit all 6 weeks on mobile
-                            '& .MuiDayCalendar-slideTransition': {
-                                width: '100%',
-                                minHeight: { xs: '290px', sm: '330px' },
-                                height: 'auto !important',
-                                overflow: 'visible',
-                            },
-                            '& .MuiDayCalendar-monthContainer': {
-                                width: '100%',
-                            },
-                            '& .MuiDayCalendar-headerContainer': {
-                                width: '100%',
-                                justifyContent: 'space-around',
-                            },
-                            '& .MuiDayCalendar-weekContainer': {
-                                width: '100%',
-                                justifyContent: 'space-around',
-                                margin: '1px 0',
-                            },
-
-                            '& .MuiPickersDay-root': {
-                                flex: 1,
-                                maxWidth: { xs: '38px', sm: '48px' },
-                                height: { xs: '34px', sm: '44px' },
-                                fontSize: { xs: '0.85rem', sm: '1rem' },
-                                fontWeight: 700,
-                                borderRadius: '10px',
-                                color: '#1a1a1a',
-                                transition: 'all 0.2s ease',
-
-                                '&.Mui-selected': {
-                                    bgcolor: '#426b29 !important',
-                                    color: '#ffffff !important',
-                                    '&:hover': { bgcolor: '#355621 !important' },
-                                    border: 'none !important',
-                                },
-
-                                '&.MuiPickersDay-today': {
-                                    borderColor: 'transparent',
-                                    color: '#426b29',
-                                    fontWeight: 800,
-                                    position: 'relative',
-                                    '&::after': {
-                                        content: '""',
-                                        position: 'absolute',
-                                        bottom: '3px',
-                                        left: '50%',
-                                        transform: 'translateX(-50%)',
-                                        width: '4px',
-                                        height: '4px',
-                                        borderRadius: '50%',
-                                        bgcolor: 'currentColor'
-                                    }
-                                },
-
-                                '&:focus': {
-                                    bgcolor: 'transparent',
-                                    '&.Mui-selected': { bgcolor: '#426b29 !important' }
-                                }
-                            },
-
-                            '& .MuiDayCalendar-weekDayLabel': {
-                                flex: 1,
-                                maxWidth: { xs: '38px', sm: '48px' },
-                                fontWeight: 800,
-                                color: '#999',
-                                fontSize: '0.75rem',
-                            },
-                            '& .MuiPickersCalendarHeader-root': { display: 'none' },
-                        }}
-                    />
-                </LocalizationProvider>
-
-                {isDateSelected && <DateInformation selectedDate={value} />}
-            </Box>
+            {isDateSelected && <DateInformation selectedDate={value} />}
 
             {!hideContinueButton && (
-                <Box sx={{ mt: { xs: 2, sm: 4 }, pt: { xs: 2, sm: 4 }, borderTop: '1px solid #f5f5f5' }}>
-                    <Button
-                        fullWidth
-                        disabled={!value}
-                        onClick={onNext}
-                        variant="contained"
-                        sx={{
-                            py: 2,
-                            borderRadius: '12px',
-                            backgroundColor: '#c5e1a5',
-                            color: '#1b5e20',
-                            boxShadow: 'none',
-                            fontSize: '0.9rem',
-                            fontWeight: 800,
-                            letterSpacing: '1px',
-                            textTransform: 'uppercase',
-                            '&:hover': { backgroundColor: '#aed581', boxShadow: 'none' },
-                            '&:disabled': { backgroundColor: '#f5f5f5', color: '#ccc' }
-                        }}
-                    >
-                        CONTINUE →
-                    </Button>
-                </Box>
+                <div className="step-actions">
+                    <div className="step-actions-right">
+                        <button type="button" className="btn btn-primary btn-md" disabled={!value} onClick={onNext}>
+                            Continue &#8594;
+                        </button>
+                    </div>
+                </div>
             )}
-        </Box>
+        </div>
     );
 };
 

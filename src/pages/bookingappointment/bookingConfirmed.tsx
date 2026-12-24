@@ -1,7 +1,7 @@
-import { Box, Button, Typography, Stack, Divider, CircularProgress } from '@mui/material';
+import { Box, Button, Typography, Stack } from '@mui/material';
 import React, { useCallback, useEffect, useState, useRef } from 'react';
-import CheckCircleIcon from '@mui/icons-material/CheckCircle';
 import EventAvailableIcon from '@mui/icons-material/EventAvailable';
+import { CalendarIcon, CheckIcon, PinIcon } from './PocIcons';
 import { publishEmailNotifcation, publishSmsNotifcation, setAppointmentInRedisCache } from '../../apiServer/api';
 
 interface IProps {
@@ -209,13 +209,59 @@ const BookingConfirmed: React.FC<IProps> = (props) => {
 
     if (isLoading) {
         return (
-            <Box sx={{ minHeight: '540px', display: 'flex', flexDirection: 'column', justifyContent: 'center', alignItems: 'center' }}>
-                <CircularProgress sx={{ color: '#4a7c2c', mb: 2 }} />
-                <Typography sx={{ fontWeight: 700, color: '#666' }}>Finalizing your booking...</Typography>
-            </Box>
+            <div className="confirm-loading">
+                <div className="spinner-lg" aria-hidden="true" />
+                <p>Finalizing your booking...</p>
+            </div>
         );
     }
 
+    if (!bookingExist) {
+        return (
+            <div className="confirm-state">
+                <div className="confirm-icon success" aria-hidden="true"><CheckIcon /></div>
+                <h2 className="confirm-title">Booking Confirmed!</h2>
+                <p className="confirm-body">Your appointment has been scheduled. See you soon!</p>
+
+                <div className="confirm-detail-box" aria-label="Booking details">
+                    <div className="confirm-detail-row">
+                        <span className="confirm-detail-icon"><CalendarIcon /></span>
+                        <div>
+                            <div className="confirm-detail-label">Date &amp; Time</div>
+                            <div className="confirm-detail-value">{props.selectedDate} at {props.selectedTime}</div>
+                        </div>
+                    </div>
+                    <div className="confirm-detail-row">
+                        <span className="confirm-detail-icon"><PinIcon /></span>
+                        <div>
+                            <div className="confirm-detail-label">Service Location</div>
+                            <div className="confirm-detail-value">{props.address || '—'}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <p className="confirm-sms-note">
+                    {props.email ? (
+                        <>A confirmation will be sent by SMS to <strong>{props.phoneNumber}</strong> and by email to <strong>{props.email}</strong>.</>
+                    ) : (
+                        <>A confirmation will be sent by SMS to <strong>{props.phoneNumber}</strong>.</>
+                    )}
+                </p>
+
+                <div className="confirm-contact">
+                    Questions? Call us at <a href="tel:+16478784425">647-878-4425</a> or email <a href="mailto:autohub@autovivo.com">autohub@autovivo.com</a>
+                </div>
+
+                <div className="confirm-actions">
+                    <button type="button" className="btn btn-primary btn-md" onClick={props.resetStepper}>
+                        Book Again
+                    </button>
+                </div>
+            </div>
+        );
+    }
+
+    // Booking conflict — unchanged from the original design
     return (
         <Box sx={{ 
             minHeight: '540px', 
@@ -225,58 +271,17 @@ const BookingConfirmed: React.FC<IProps> = (props) => {
             textAlign: 'center',
             pt: 4
         }}>
-            {/* SUCCESS ICON */}
+            <Box sx={{ py: 6 }}>
+                <Typography variant="h5" sx={{ fontWeight: 800, color: '#d32f2f', mb: 2 }}>Booking Conflict</Typography>
+                <Typography sx={{ color: '#666' }}>An appointment is already active for <b>{props.email}</b>. Please reschedule or cancel the existing appointment below.</Typography>
 
-            {!bookingExist ? (
-                <>
-                    <Box sx={{ 
-                        bgcolor: '#e8f5e9', p: 3, borderRadius: '50%', mb: 3,
-                        display: 'inline-flex', border: '2px solid #c8e6c9'
-                    }}>
-                        <CheckCircleIcon sx={{ color: '#4a7c2c', fontSize: '3.5rem' }} />
-                    </Box>
+                {/* Appointment Card */}
+                <ReviewSection title="APPOINTMENT" icon={<EventAvailableIcon fontSize="small" />}>
+                    <Typography sx={{ fontWeight: 800 }}>{existingAppointment.date}</Typography>
+                    <Typography sx={{ fontWeight: 700, color: '#4a7c2c' }}>at {existingAppointment.time}</Typography>
+                </ReviewSection>
 
-                    <Box sx={{ bgcolor: '#2e7d32', color: '#fff', px: 2, py: 0.5, borderRadius: '20px', mb: 2 }}>
-                        <Typography sx={{ fontSize: '0.7rem', fontWeight: 900, letterSpacing: '1px' }}>
-                            BOOKING CONFIRMED
-                        </Typography>
-                    </Box>
-
-                    <Typography sx={{ fontWeight: 800, fontSize: '1.75rem', fontFamily: 'serif', mb: 1 }}>
-                        You're all set, {props.customerName.split(' ')[0]}!
-                    </Typography>
-                    
-                    <Typography sx={{ color: '#888', mb: 4, maxWidth: '300px', mx: 'auto', fontSize: '0.9rem' }}>
-                        Confirmation emails have been sent to <b>{props.email}</b>.
-                    </Typography>
-
-                    {/* SUMMARY BOX */}
-                    <Box sx={{ width: '100%', bgcolor: '#f9f9f9', borderRadius: '16px', p: 3, mb: 4, border: '1px solid #eee' }}>
-                        <Stack direction="row" justifyContent="space-around" divider={<Divider orientation="vertical" flexItem />}>
-                            <Box>
-                                <Typography variant="caption" sx={{ fontWeight: 900, color: '#bdbdbd', display: 'block' }}>DATE</Typography>
-                                <Typography sx={{ fontWeight: 800 }}>{props.selectedDate}</Typography>
-                            </Box>
-                            <Box>
-                                <Typography variant="caption" sx={{ fontWeight: 900, color: '#bdbdbd', display: 'block' }}>TIME</Typography>
-                                <Typography sx={{ fontWeight: 800, color: '#4a7c2c' }}>{props.selectedTime}</Typography>
-                            </Box>
-                        </Stack>
-                    </Box>
-                </>
-            ) : (
-                <Box sx={{ py: 6 }}>
-                    <Typography variant="h5" sx={{ fontWeight: 800, color: '#d32f2f', mb: 2 }}>Booking Conflict</Typography>
-                    <Typography sx={{ color: '#666' }}>An appointment is already active for <b>{props.email}</b>. Please reschedule or cancel the existing appointment below.</Typography>
-
-                    {/* Appointment Card */}
-                    <ReviewSection title="APPOINTMENT" icon={<EventAvailableIcon fontSize="small" />}>
-                        <Typography sx={{ fontWeight: 800 }}>{existingAppointment.date}</Typography>
-                        <Typography sx={{ fontWeight: 700, color: '#4a7c2c' }}>at {existingAppointment.time}</Typography>
-                    </ReviewSection>
-
-                </Box>
-            )}
+            </Box>
 
             <Box sx={{ mt: 'auto', width: '100%', pt: 2 }}>
                 <Button 
