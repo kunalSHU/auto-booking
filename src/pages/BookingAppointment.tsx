@@ -90,10 +90,10 @@ const BookingAppointment: React.FC = () => {
     }, [storedVehicle]);
 
     // // Require a selected vehicle before the appointment flow.
-    // if (!storedVehicle || storedVehicle === "") {
-    //     console.log('No vehicle found in sessionStorage. Redirecting to home page.');
-    //     return <Navigate to="/select-vehicle" replace />;
-    // }
+    if (!storedVehicle || storedVehicle === "") {
+        console.log('No vehicle found in sessionStorage. Redirecting to home page.');
+        return <Navigate to="/select-vehicle" replace />;
+    }
 
     return (
         <>
