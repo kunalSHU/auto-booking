@@ -14,6 +14,12 @@ interface IProps {
     additionalNotes: string;
   }
   setUserInformation: (values: any) => void;
+  addressType: 'Home' | 'Work' | 'Other';
+  setAddressType: (value: 'Home' | 'Work' | 'Other') => void;
+  powerAvailable: boolean;
+  setPowerAvailable: (value: boolean) => void;
+  waterAvailable: boolean;
+  setWaterAvailable: (value: boolean) => void;
 }
 
 interface IAutocompleteSuggestion {
@@ -24,12 +30,22 @@ interface IAutocompleteSuggestion {
 
 const UserAddress: React.FC<IProps> = (props) => {
   const REACT_APP_API_MAPS_TOKEN = process.env.REACT_APP_API_MAPS_TOKEN;
-  const [addressType, setAddressType] = useState('Home');
-  const [suggesstions, setSuggestions] = useState([]);
+  const [suggestions, setSuggestions] = useState<{ name: string; place: string }[]>([]);
   const [queryAddress, setQueryAddress] = useState('');
-  const [fullAddress, setFullAddress] = useState('');
-  const [fullAddressDisabled, setFullAddressDisabled] = useState(false);
+  const [fullAddress, setFullAddress] = useState(props.userInformation.address);
+  const [fullAddressDisabled, setFullAddressDisabled] = useState(props.addressType === 'Other');
+  const [suggestionsError, setSuggestionsError] = useState('');
   const [sessionToken] = useState<string>(() => uuidv4());
+  const locationOptions: Array<{
+    id: IProps['addressType'];
+    title: string;
+    sub: string;
+    icon: React.ReactNode;
+  }> = [
+    { id: 'Home', title: 'Home', sub: 'We come to your home address', icon: <HomeIcon /> },
+    { id: 'Work', title: 'Work', sub: 'Office, parking lot, or another address', icon: <PinIcon /> },
+    { id: 'Other', title: 'Drop off at AutoHub Shop', sub: '123 Road Dr. — bring your vehicle to us', icon: <WrenchIcon /> },
+  ];
 
   useEffect(() => {
 
@@ -38,31 +54,50 @@ const UserAddress: React.FC<IProps> = (props) => {
       // when we clear the query after selecting an address.
       if (!queryAddress.trim()) {
         setSuggestions([]);
+        setSuggestionsError('');
         return;
       }
-      const url = `https://api.mapbox.com/search/searchbox/v1/suggest?q=${encodeURIComponent(queryAddress)}&session_token=${sessionToken}&access_token=${REACT_APP_API_MAPS_TOKEN}`;
-      const response = await fetch(url);
-      const data = await response.json();
-
-      const formattedSuggestions = data.suggestions?.map((suggestion: IAutocompleteSuggestion) => {
-        const name = suggestion.name;
-        const place = suggestion.place_formatted;
-        return {name: name, place: place}
-      })
-      setSuggestions(formattedSuggestions);
+      if (!REACT_APP_API_MAPS_TOKEN) {
+        setSuggestions([]);
+        setSuggestionsError('Address search is unavailable. Enter the full address manually.');
+        return;
+      }
+      try {
+        const url = `https://api.mapbox.com/search/searchbox/v1/suggest?q=${encodeURIComponent(queryAddress)}&session_token=${sessionToken}&access_token=${REACT_APP_API_MAPS_TOKEN}`;
+        const response = await fetch(url);
+        if (!response.ok) throw new Error(`Address lookup failed with status ${response.status}`);
+        const data = await response.json();
+        const formattedSuggestions = Array.isArray(data.suggestions)
+          ? data.suggestions.map((suggestion: IAutocompleteSuggestion) => ({
+            name: suggestion.name,
+            place: suggestion.place_formatted || '',
+          }))
+          : [];
+        setSuggestions(formattedSuggestions);
+        setSuggestionsError('');
+      } catch (error) {
+        console.error('Address lookup failed:', error);
+        setSuggestions([]);
+        setSuggestionsError('Address suggestions are unavailable. Enter the full address manually.');
+      }
     }, 300); // setting debounce of 300ms so we don't hit rate limiter if the user spams the keyboard
 
     return () => clearTimeout(debounceFn);
 
   }, [queryAddress, sessionToken, REACT_APP_API_MAPS_TOKEN])
 
-  const radioButtonClicked = (value: string) => {
-    setAddressType(value);
+  const radioButtonClicked = (value: IProps['addressType']) => {
+    const wasDropOff = props.addressType === 'Other';
+    props.setAddressType(value);
     if (value === 'Other') {
       setFullAddressDisabled(true);
       setFullAddress('');
     } else {
       setFullAddressDisabled(false);
+      if (wasDropOff) {
+        setFullAddress('');
+        setQueryAddress('');
+      }
     }
   };
 
@@ -78,12 +113,8 @@ const UserAddress: React.FC<IProps> = (props) => {
 
       {/* 2. Radio Options Section */}
       <div className="radio-group" role="radiogroup" aria-label="Service location type">
-        {[
-          { id: 'Home', title: 'My Home', sub: 'We come to your home address', icon: <HomeIcon /> },
-          { id: 'Work', title: 'Another Location', sub: 'Office, parking lot, or any other address', icon: <PinIcon /> },
-          { id: 'Other', title: 'Drop off at AutoHub Shop', sub: '123 Road Dr. — bring your vehicle to us', icon: <WrenchIcon /> },
-        ].map((item) => {
-          const isSelected = addressType === item.id;
+        {locationOptions.map((item) => {
+            const isSelected = props.addressType === item.id;
           return (
             <label key={item.id} className={`radio-option${isSelected ? ' selected' : ''}`}>
               <input
@@ -115,10 +146,11 @@ const UserAddress: React.FC<IProps> = (props) => {
           value={fullAddress || queryAddress}
           onChange={(e) => addressSelection(e)}
         />
-        {suggesstions && suggesstions.length > 0 && (
+        {suggestions.length > 0 && (
           <div className="suggestions">
-            {suggesstions.map((suggestion: any, index: number) => (
-              <div
+            {suggestions.map((suggestion, index) => (
+              <button
+                type="button"
                 key={index}
                 className="suggestion"
                 onClick={() => {
@@ -130,15 +162,49 @@ const UserAddress: React.FC<IProps> = (props) => {
               >
                 <div className="suggestion-name">{suggestion.name}</div>
                 <div className="suggestion-place">{suggestion.place}</div>
-              </div>
+              </button>
             ))}
           </div>
         )}
+        {suggestionsError && <span className="form-error" role="status">{suggestionsError}</span>}
         <span className="form-hint">Enter your complete street address including city and postal code</span>
       </div>
 
+      {props.addressType !== 'Other' && (
+        <fieldset className="site-utilities" aria-labelledby="site-utilities-title">
+          <legend id="site-utilities-title">Can you provide these on site?</legend>
+          <p>Your answers help us prepare for your appointment.</p>
+          <label className="site-utility-toggle">
+            <span>
+              <strong>Power outlet</strong>
+              <small>Access to a standard electrical outlet</small>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label="Power outlet"
+              checked={props.powerAvailable}
+              onChange={event => props.setPowerAvailable(event.target.checked)}
+            />
+          </label>
+          <label className="site-utility-toggle">
+            <span>
+              <strong>Water tap</strong>
+              <small>Access to an outdoor water tap</small>
+            </span>
+            <input
+              type="checkbox"
+              role="switch"
+              aria-label="Water tap"
+              checked={props.waterAvailable}
+              onChange={event => props.setWaterAvailable(event.target.checked)}
+            />
+          </label>
+        </fieldset>
+      )}
+
       {/* 4. Shop notice */}
-      {addressType === 'Other' && (
+      {props.addressType === 'Other' && (
         <div className="shop-notice">
           &#x2139;&#xfe0f; &nbsp;By selecting this option you confirm you'll drop off your vehicle at our shop. Our team will contact you with drop-off instructions.
         </div>
@@ -153,9 +219,9 @@ const UserAddress: React.FC<IProps> = (props) => {
           <button
             type="button"
             className="btn btn-primary btn-md"
-            disabled={(addressType !== 'Other' && !fullAddress.trim())}
+            disabled={(props.addressType !== 'Other' && !fullAddress.trim())}
             onClick={() => {
-              const finalAddr = addressType === 'Other' ? "Car Drop-Off - AutoHub Shop, 123 Road Dr." : fullAddress;
+              const finalAddr = props.addressType === 'Other' ? "Car Drop-Off - AutoHub Shop, 123 Road Dr." : fullAddress;
               props.setUserInformation({ ...props.userInformation, address: finalAddr }); 
               props.handleNext();
             }}

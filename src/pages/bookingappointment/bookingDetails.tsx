@@ -9,6 +9,9 @@ interface BookingDetailsProps {
   selectedDate?: string | null;
   selectedTime?: string | null;
   selectedContact?: string | null;
+  locationType?: 'Home' | 'Work' | 'Other';
+  powerAvailable?: boolean;
+  waterAvailable?: boolean;
 }
 
 const BookingDetails: React.FC<BookingDetailsProps> = ({
@@ -18,6 +21,9 @@ const BookingDetails: React.FC<BookingDetailsProps> = ({
   selectedDate = null,
   selectedTime = null,
   selectedContact = null,
+  locationType,
+  powerAvailable,
+  waterAvailable,
 }) => {
   const theme = useTheme();
   const isDesktop = useMediaQuery(theme.breakpoints.up('md'));
@@ -41,6 +47,11 @@ const BookingDetails: React.FC<BookingDetailsProps> = ({
     { label: 'Date', value: selectedDate, placeholder: 'Not selected yet' },
     { label: 'Time', value: selectedTime, placeholder: 'Not selected yet' },
     { label: 'Location', value: location, placeholder: 'Not entered yet' },
+    ...(locationType ? [{ label: 'Service type', value: locationType, placeholder: 'Not selected yet' }] : []),
+    ...(locationType && locationType !== 'Other' ? [
+      { label: 'Power outlet', value: powerAvailable ? 'Available' : 'Not available', placeholder: '' },
+      { label: 'Water tap', value: waterAvailable ? 'Available' : 'Not available', placeholder: '' },
+    ] : []),
     { label: 'Contact', value: selectedContact, placeholder: 'Not entered yet' },
   ];
 

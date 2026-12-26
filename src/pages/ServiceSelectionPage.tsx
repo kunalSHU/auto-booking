@@ -242,7 +242,11 @@ const ServiceSelectionPage: React.FC = () => {
   }, [modalSvc, modalPkg, modalAnswers]);
 
   const handleSelectPackage = (pkg: MaintenancePackage) => {
-    if (!vehicle || cartPkgId === pkg.tier) return;
+    if (!vehicle) return;
+    if (cartPkgId === pkg.tier) {
+      handleRemovePackage();
+      return;
+    }
 
     const newPrice = parseFloat((isLarge ? pkg.priceLarge : pkg.priceSmall).replace('$', ''));
     const oldPrice = cartPkgId
@@ -534,6 +538,9 @@ const ServiceSelectionPage: React.FC = () => {
                         name="maintenance-package"
                         value={pkg.tier}
                         checked={inCart}
+                        onClick={() => {
+                          if (inCart) handleRemovePackage();
+                        }}
                         onChange={() => handleSelectPackage(pkg)}
                       />
                       <span className={`package-option-mark package-option-mark-${pkg.id}`} aria-hidden="true">

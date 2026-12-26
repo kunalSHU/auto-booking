@@ -13,6 +13,9 @@ interface IProps {
     customerName: string;
     address: string;
     notes: string;
+    addressType: 'Home' | 'Work' | 'Other';
+    powerAvailable: boolean;
+    waterAvailable: boolean;
     resetStepper: () => void;
     selectedVehicle: any;
 }
@@ -104,6 +107,12 @@ const BookingConfirmed: React.FC<IProps> = (props) => {
     }, []);
 
     const prepareEmailNotification = useCallback(() => {
+        const appointmentNotes = [
+            props.notes,
+            `Service location type: ${props.addressType}`,
+            props.addressType !== 'Other' ? `Power outlet available: ${props.powerAvailable ? 'Yes' : 'No'}` : '',
+            props.addressType !== 'Other' ? `Water tap available: ${props.waterAvailable ? 'Yes' : 'No'}` : '',
+        ].filter(Boolean).join('\n');
         const commonPayload = {
             pii: {
                 toEmail: props.email,
@@ -113,7 +122,7 @@ const BookingConfirmed: React.FC<IProps> = (props) => {
             date: props.selectedDate || '',
             time: props.selectedTime || '',
             serviceAddress: props.address ? { string: props.address } : null,
-            notes: props.notes ? { string: props.notes } : null,
+            notes: appointmentNotes ? { string: appointmentNotes } : null,
             vehicleYear: props.selectedVehicle?.year ? { string: String(props.selectedVehicle.year) } : null,
             vehicleMakeModel: props.selectedVehicle?.make && props.selectedVehicle?.model ? { string: `${props.selectedVehicle.make} ${props.selectedVehicle.model}` } : null,
             vehicleTrim: props.selectedVehicle?.trim ? { string: props.selectedVehicle.trim } : null,
@@ -145,6 +154,9 @@ const BookingConfirmed: React.FC<IProps> = (props) => {
         props.selectedTime,
         props.address,
         props.notes,
+        props.addressType,
+        props.powerAvailable,
+        props.waterAvailable,
         props.selectedVehicle,
     ]);
 

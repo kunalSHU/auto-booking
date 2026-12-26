@@ -17,19 +17,19 @@ import { Navigate } from 'react-router-dom';
 import { useCart } from '../context/CartContext';
 import '../styles/BookingAppointment.css';
 
-const steps = ['Date & Time', 'Location', 'Details', 'Review', 'Done'];
+const steps = ['Location', 'Date & Time', 'Details', 'Review', 'Done'];
 
 // Card header copy, taken from the POC (STEP_TITLES / STEP_SUBS)
 const stepTitles = [
-    'Step 1 of 5 — Select a Date & Time',
-    'Step 2 of 5 — Service Location',
+    'Step 1 of 5 — Service Location',
+    'Step 2 of 5 — Select a Date & Time',
     'Step 3 of 5 — Your Information',
     'Step 4 of 5 — Review Booking',
     'Booking Complete',
 ];
 const stepSubtitles = [
-    'Choose an available date and time',
     'Where should we come to?',
+    'Choose an available date and time',
     'A few quick details to confirm your booking',
     'Check everything looks right before confirming',
     '',
@@ -41,6 +41,9 @@ const BookingAppointment: React.FC = () => {
     const [selectedDate, setSelectedDate] = useState<Dayjs | null>(null);
     const [selectedTime, setSelectedTime] = useState<string | null>(null);
     const [selectedVehicle, setSelectedVehicle] = useState<any>(null);
+    const [addressType, setAddressType] = useState<'Home' | 'Work' | 'Other'>('Home');
+    const [powerAvailable, setPowerAvailable] = useState(false);
+    const [waterAvailable, setWaterAvailable] = useState(false);
     const [userInformation, setUserInformation] = useState({
         fullName: '', email: '', phoneNumber: '', additionalNotes: '', address: ''
     });
@@ -53,12 +56,19 @@ const BookingAppointment: React.FC = () => {
         window.scrollTo({ top: 0, behavior: 'smooth' });
         setActiveStep((prev) => prev - 1);
     };
+    const handleDateChange = (date: Dayjs | null) => {
+        if (!date?.isSame(selectedDate, 'day')) setSelectedTime(null);
+        setSelectedDate(date);
+    };
 
     const resetStepper = () => {
         setActiveStep(0);
         setSelectedDate(null);
         setUserInformation({ fullName: '', email: '', phoneNumber: '', additionalNotes: '', address: '' });
         setSelectedTime(null);
+        setAddressType('Home');
+        setPowerAvailable(false);
+        setWaterAvailable(false);
     };
 
     const storedVehicle = sessionStorage.getItem('autovivo_vehicle');
@@ -190,9 +200,24 @@ const BookingAppointment: React.FC = () => {
                             ) : (
                                 <div className="step-panel" key={activeStep}>
                                     {activeStep === 0 && (
+                                        <UserAddress
+                                            handleBack={handleBack}
+                                            userInformation={userInformation}
+                                            setUserInformation={setUserInformation}
+                                            handleNext={handleNext}
+                                            selectedDate={selectedDate?.format('dddd, MMMM D, YYYY')}
+                                            addressType={addressType}
+                                            setAddressType={setAddressType}
+                                            powerAvailable={powerAvailable}
+                                            setPowerAvailable={setPowerAvailable}
+                                            waterAvailable={waterAvailable}
+                                            setWaterAvailable={setWaterAvailable}
+                                        />
+                                    )}
+                                    {activeStep === 1 && (
                                         <>
                                             {/* Calendar View */}
-                                            <Calendar onNext={handleNext} value={selectedDate} setValue={setSelectedDate} hideContinueButton />
+                                            <Calendar onNext={handleNext} value={selectedDate} setValue={handleDateChange} hideContinueButton />
 
                                             {/* Time Selection Section */}
                                             {selectedDate && (
@@ -223,10 +248,23 @@ const BookingAppointment: React.FC = () => {
                                             </div>
                                         </>
                                     )}
-                                    {activeStep === 1 && <UserAddress handleBack={handleBack} userInformation={userInformation} setUserInformation={setUserInformation} handleNext={handleNext} selectedDate={selectedDate?.format('dddd, MMMM D, YYYY')} />}
                                     {activeStep === 2 && <UserInformation nextToReviewBooking={handleNext} onBack={handleBack} userInformation={userInformation} setUserInformation={setUserInformation} selectedDate={selectedDate?.format('dddd, MMMM D, YYYY')} selectedTime={selectedTime} />}
-                                    {activeStep === 3 && <ReviewBooking onBack={handleBack} nextToBookingConfirmed={handleNext} userInformation={userInformation} selectedDate={selectedDate?.format('dddd, MMMM D, YYYY')} selectedTime={selectedTime} />}
-                                    {activeStep === 4 && <BookingConfirmed activeStep={activeStep} resetStepper={resetStepper} selectedDate={selectedDate?.format('dddd, MMMM D, YYYY')} notes={userInformation.additionalNotes} selectedTime={selectedTime} email={userInformation.email} address={userInformation.address} phoneNumber={userInformation.phoneNumber} customerName={userInformation.fullName} selectedVehicle={selectedVehicle}/>}
+                                    {activeStep === 3 && (
+                                        <ReviewBooking
+                                            onBack={handleBack}
+                                            nextToBookingConfirmed={handleNext}
+                                            userInformation={userInformation}
+                                            setUserInformation={setUserInformation}
+                                            selectedDate={selectedDate?.format('dddd, MMMM D, YYYY')}
+                                            selectedTime={selectedTime}
+                                            addressType={addressType}
+                                            powerAvailable={powerAvailable}
+                                            waterAvailable={waterAvailable}
+                                            serviceName={serviceSummary}
+                                            vehicleName={vehicleName}
+                                        />
+                                    )}
+                                    {activeStep === 4 && <BookingConfirmed activeStep={activeStep} resetStepper={resetStepper} selectedDate={selectedDate?.format('dddd, MMMM D, YYYY')} notes={userInformation.additionalNotes} selectedTime={selectedTime} email={userInformation.email} address={userInformation.address} phoneNumber={userInformation.phoneNumber} customerName={userInformation.fullName} selectedVehicle={selectedVehicle} addressType={addressType} powerAvailable={powerAvailable} waterAvailable={waterAvailable} />}
                                 </div>
                             )}
                         </div>
@@ -242,6 +280,9 @@ const BookingAppointment: React.FC = () => {
                             selectedTime={selectedTime}
                             selectedContact={userInformation.email}
                             location={userInformation.address}
+                            locationType={addressType}
+                            powerAvailable={powerAvailable}
+                            waterAvailable={waterAvailable}
                         />
                     </div>
                 )}
