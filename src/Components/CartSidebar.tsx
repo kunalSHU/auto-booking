@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import { useCart, CartItem } from '../context/CartContext';
 import { calculateCartTotal, formatCartTotal, getCartSelectionCount } from '../utils/cartPricing';
 import '../styles/CartSidebar.css';
@@ -10,8 +10,47 @@ interface CartSidebarProps {
 
 const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose }) => {
   const { items, removeFromCart, removeVehicleCart, updateCartItem } = useCart();
+  const [panelInsets, setPanelInsets] = useState({ top: 0, bottom: 0 });
   const totalItems = getCartSelectionCount(items);
   const totalPrice = formatCartTotal(calculateCartTotal(items));
+
+  useEffect(() => {
+    const updatePanelInsets = () => {
+      const header = document.querySelector<HTMLElement>(
+        '.vehicle-page-container .nav, .service-selection-container .nav, .landing-nav'
+      );
+      const footer = document.querySelector<HTMLElement>(
+        '.vehicle-page-container .continue-bar, .service-selection-container .sticky-bar'
+      );
+      const top = header ? Math.max(0, header.getBoundingClientRect().bottom) : 0;
+      const footerTop = footer?.getBoundingClientRect().top;
+      const bottom = footerTop === undefined ? 0 : Math.max(0, window.innerHeight - footerTop);
+
+      setPanelInsets(current =>
+        current.top === top && current.bottom === bottom ? current : { top, bottom }
+      );
+    };
+
+    updatePanelInsets();
+    window.addEventListener('resize', updatePanelInsets);
+    window.addEventListener('scroll', updatePanelInsets, true);
+
+    const header = document.querySelector<HTMLElement>(
+      '.vehicle-page-container .nav, .service-selection-container .nav, .landing-nav'
+    );
+    const footer = document.querySelector<HTMLElement>(
+      '.vehicle-page-container .continue-bar, .service-selection-container .sticky-bar'
+    );
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(updatePanelInsets);
+    if (header) observer?.observe(header);
+    if (footer) observer?.observe(footer);
+
+    return () => {
+      window.removeEventListener('resize', updatePanelInsets);
+      window.removeEventListener('scroll', updatePanelInsets, true);
+      observer?.disconnect();
+    };
+  }, [isOpen]);
 
   const handleRemoveService = (item: CartItem, serviceIndex: number) => {
     const services = item.services.filter((_, index) => index !== serviceIndex);
@@ -37,6 +76,14 @@ const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose }) => {
     return acc;
   }, {} as Record<string, CartItem[]>);
 
+  const cartPanelStyle: React.CSSProperties & {
+    '--cart-panel-top': string;
+    '--cart-panel-bottom': string;
+  } = {
+    '--cart-panel-top': `${panelInsets.top}px`,
+    '--cart-panel-bottom': `${panelInsets.bottom}px`,
+  };
+
   return (
     <>
       {/* Overlay */}
@@ -45,7 +92,10 @@ const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose }) => {
       )}
 
       {/* Sidebar */}
-      <div className={`cart-sidebar ${isOpen ? 'open' : ''}`}>
+      <div
+        className={`cart-sidebar ${isOpen ? 'open' : ''}`}
+        style={cartPanelStyle}
+      >
         <div className="cart-header">
           <h2>Your Cart</h2>
           <button className="cart-close" onClick={onClose}>×</button>

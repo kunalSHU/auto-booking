@@ -292,7 +292,7 @@
 .service-selection-container .nav-logo-img{height:36px;width:auto;display:block}
 .service-selection-container .vehicle-bar{background:rgba(255,255,255,.75);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:var(--color-neutral-000);border-bottom:1px solid rgba(0,0,0,.08);box-shadow:0 2px 12px rgba(0,0,0,.06)}
 .service-selection-container .vb-car{color:var(--color-brand-primary);display:inline-flex;font-size:26px;line-height:1;flex-shrink:0}
-.service-selection-container .vb-car-photo{display:block;width:80px;height:44px;object-fit:contain;object-position:center}
+.service-selection-container .vb-car-photo{display:block;width:120px;height:64px;object-fit:contain;object-position:center;mix-blend-mode:multiply}
 .service-selection-container .vb-name{font-family:var(--font-display);font-weight:700}
 .service-selection-container .vb-loc{color:var(--color-neutral-400)}
 .service-selection-container .vb-sep{background:var(--color-neutral-600)}
@@ -321,7 +321,7 @@
 .service-selection-container .cart-empty-icon svg{width:48px;height:48px}
 
 @media(max-width:640px){
-  .service-selection-container .vb-car-photo{width:58px;height:38px}
+  .service-selection-container .vb-car-photo{width:88px;height:48px}
   .service-selection-container .svc-card{flex-direction:row;align-items:stretch}
   .service-selection-container .svc-card-img{display:block;width:96px;height:auto;min-height:96px;flex:0 0 96px;aspect-ratio:auto}
   .service-selection-container .svc-card-row{min-width:0;padding:12px}

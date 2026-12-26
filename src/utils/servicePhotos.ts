@@ -4,6 +4,7 @@ export interface ServicePhoto {
   medium: string;
   fallback: string;
   alt: string;
+  serviceImage?: string;
 }
 
 interface PhotoService {
@@ -12,6 +13,29 @@ interface PhotoService {
 }
 
 const BASE = '/autovivo/services';
+const SERVICE_IMAGES = [
+  'Battery Boost  Jump Start',
+  'Battery Replacement',
+  'Brake Pads & Rotors Replacement',
+  'Bronze Package',
+  'Check Engine Light Diagnosis',
+  'Flat Tire Repair',
+  'Front Brake Pad Replacement',
+  'Front Rotor Replacement',
+  'Gold Package',
+  'General Service & Diagnosis',
+  'Light Bulb Replacement',
+  'Oil Change',
+  'Rear Brake Pad Replacement',
+  'Rear Rotor Replacement',
+  'Seasonal Tire Change',
+  'Silver Package',
+  'Tire Replacement',
+  'Tire Rotation',
+  'Vehicle Inspection',
+];
+
+const normalizeServiceName = (name: string) => name.toLowerCase().replace(/[^a-z0-9]/g, '');
 
 const RULES: Array<[RegExp, string]> = [
   [/mirror/i, 'mirror'],
@@ -109,6 +133,9 @@ export function getServicePhoto(service: PhotoService, index: number, avoid: str
   const matchedScene = RULES.find(([pattern]) => pattern.test(service.name))?.[1];
   const pool = POOLS[service.cat] || ['tech-outside'];
   let key = matchedScene || pool[index % pool.length];
+  const serviceImageName = SERVICE_IMAGES.find(name =>
+    normalizeServiceName(name) === normalizeServiceName(service.name)
+  );
 
   if (avoid.includes(key)) {
     const replacement = [...(ALTERNATES[key] || []), ...pool].find(scene => !avoid.includes(scene));
@@ -121,5 +148,8 @@ export function getServicePhoto(service: PhotoService, index: number, avoid: str
     medium: `${BASE}/${key}-800.webp`,
     fallback: `${BASE}/${key}-800.jpg`,
     alt: ALT[key] || 'AutoVivo service photo',
+    serviceImage: serviceImageName
+      ? `${BASE}/service_images/${encodeURIComponent(serviceImageName)}.jpeg`
+      : undefined,
   };
 }

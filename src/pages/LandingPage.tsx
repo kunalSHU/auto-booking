@@ -182,7 +182,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onCartClick }) => {
         </button>
         <nav className={`landing-links${menuOpen ? ' is-open' : ''}`} aria-label="Main navigation">
           <a href="#hero" onClick={closeMenu}>Home</a>
-          <a href="#services" onClick={closeMenu}>Services</a>
+          <a href="/autovivo-services.html" onClick={closeMenu}>Services</a>
           <a href="#process" onClick={closeMenu}>About</a>
           <a href="#reviews" onClick={closeMenu}>Reviews</a>
           <a href="#contact" onClick={closeMenu}>Contact</a>
@@ -229,7 +229,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onCartClick }) => {
               </p>
               <div className="home-poc-hero-actions">
                 <Link className="home-poc-button home-poc-button-primary" to="/select-vehicle">Book Now</Link>
-                <a className="home-poc-button home-poc-button-ghost" href="#services">Services</a>
+                <a className="home-poc-button home-poc-button-ghost" href="/autovivo-services.html">Services</a>
               </div>
               <div className="home-poc-hero-stats" aria-label="Key statistics">
                 <a href="#reviews"><strong>2K<em>+</em></strong><span>Happy Clients</span></a>

@@ -50,28 +50,28 @@ const VehicleInfoCard: React.FC<VehicleInfoCardProps> = ({ year, make, model, tr
             <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 3 }}>
                 <Box
                     sx={{
-                        bgcolor: '#e8f5e9',
-                            p: imageBase64 ? 0 : 1,
-                            width: imageBase64 ? 72 : 'auto',
-                            height: imageBase64 ? 50 : 'auto',
+                        bgcolor: imageBase64 ? 'transparent' : '#e8f5e9',
+                        p: imageBase64 ? 0 : 1,
+                        width: imageBase64 ? 104 : 'auto',
+                        height: imageBase64 ? 66 : 'auto',
                         borderRadius: '10px',
                         display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                            overflow: 'hidden',
-                        border: '1px solid #c8e6c9',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        overflow: 'hidden',
+                        border: imageBase64 ? 'none' : '1px solid #c8e6c9',
                     }}
                 >
-                        {imageBase64 ? (
-                            <Box
-                                component="img"
-                                src={imageBase64}
-                                alt={`${year || ''} ${make || ''} ${model || ''}`.trim()}
-                                sx={{ width: '100%', height: '100%', objectFit: 'contain' }}
-                            />
-                        ) : (
-                            <DirectionsCarFilledIcon sx={{ color: '#4a7c2c', fontSize: '1.2rem' }} />
-                        )}
+                    {imageBase64 ? (
+                        <Box
+                            component="img"
+                            src={imageBase64}
+                            alt={`${year || ''} ${make || ''} ${model || ''}`.trim()}
+                            sx={{ width: '100%', height: '100%', objectFit: 'contain', mixBlendMode: 'multiply' }}
+                        />
+                    ) : (
+                        <DirectionsCarFilledIcon sx={{ color: '#4a7c2c', fontSize: '1.2rem' }} />
+                    )}
                 </Box>
                 <Box>
                     <Typography

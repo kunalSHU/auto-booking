@@ -936,19 +936,21 @@
 }
 
 .vehicle-page-container .panel-icon.has-vehicle-image {
-  width: 66px;
-  height: 42px;
+  width: 160px;
+  height: 96px;
+  flex: 0 0 auto;
   align-items: center;
   justify-content: center;
   overflow: hidden;
   border-radius: 8px;
-  background: #fff;
+  background: transparent;
 }
 
 .vehicle-page-container .panel-icon.has-vehicle-image img {
   width: 100%;
   height: 100%;
   object-fit: contain;
+  mix-blend-mode: multiply;
 }
 
 .vehicle-page-container .ico {
@@ -1121,6 +1123,13 @@
 }
 
 @media (max-width: 480px) {
+  .vehicle-page-container .panel-icon.has-vehicle-image {
+    width: 104px;
+    height: 64px;
+  }
+  .vehicle-page-container .panel-title-group {
+    gap: var(--space-2);
+  }
   .vehicle-page-container .id-tab {
     flex-direction: column;
     gap: 4px;

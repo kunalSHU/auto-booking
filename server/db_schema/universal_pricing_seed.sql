@@ -2008,6 +2008,42 @@ ON CONFLICT ("service_name", "vehicle_variation", "region") DO UPDATE SET
   "parts_price" = EXCLUDED."parts_price",
   "total_price" = EXCLUDED."total_price";
 
+-- Packages are maintained in the universal catalog alongside workbook services.
+INSERT INTO "Services" (category, name, description, service_active)
+SELECT 'Packages', package.name, package.description, true
+FROM (VALUES
+  (
+    'Bronze Package',
+    'Essential maintenance package with an oil change and 10-point vehicle health check.'
+  ),
+  (
+    'Silver Package',
+    'Popular maintenance package with an oil change, alignment inspection, and vehicle health check.'
+  ),
+  (
+    'Gold Package',
+    'Complete maintenance package with an oil change, alignment inspection, brake fluid flush, cabin air filter, and vehicle health check.'
+  )
+) AS package(name, description)
+WHERE NOT EXISTS (
+  SELECT 1
+  FROM "Services" existing
+  WHERE LOWER(BTRIM(existing.name)) = LOWER(BTRIM(package.name))
+);
+
+INSERT INTO "UniversalServicePrices"
+  ("service_category", "service_name", "vehicle_variation", "region", "recommended_price")
+VALUES
+  ('Packages', 'Bronze Package', 'Car / Small SUV', 'Ontario, Canada', '$119.95'),
+  ('Packages', 'Bronze Package', 'Truck / Large SUV', 'Ontario, Canada', '$149.95'),
+  ('Packages', 'Silver Package', 'Car / Small SUV', 'Ontario, Canada', '$159.95'),
+  ('Packages', 'Silver Package', 'Truck / Large SUV', 'Ontario, Canada', '$189.95'),
+  ('Packages', 'Gold Package', 'Car / Small SUV', 'Ontario, Canada', '$319.95'),
+  ('Packages', 'Gold Package', 'Truck / Large SUV', 'Ontario, Canada', '$349.95')
+ON CONFLICT ("service_name", "vehicle_variation", "region") DO UPDATE SET
+  "service_category" = EXCLUDED."service_category",
+  "recommended_price" = EXCLUDED."recommended_price";
+
 INSERT INTO "UniversalServicePriceVehicleTypes" ("universal_price_id", "vehicle_category")
 SELECT p."universal_price_id", p."vehicle_variation"
 FROM "UniversalServicePrices" p

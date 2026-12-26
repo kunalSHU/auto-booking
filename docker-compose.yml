@@ -23,6 +23,8 @@ services:
         build:
           context: ./
           dockerfile: Dockerfile.backend
+        environment:
+          DATABASE_URL: ${DATABASE_URL:-}
 networks:
   app-network:
     driver: bridge

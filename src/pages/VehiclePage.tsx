@@ -340,6 +340,7 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
                 ...result.vehicle,
                 vin: result.vehicle.vin || vehicleData.vin,
                 year: String(result.vehicle.year || vehicleData.year),
+                location: vehicleData.location,
             };
 
             // Save location to session storage as per template logic

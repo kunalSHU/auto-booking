@@ -288,12 +288,22 @@ async function getUniversalServices() {
       `SELECT MIN(universal_price_id) AS id,
               service_category AS cat,
               service_name AS name,
-              ''::text AS "desc",
-              ''::text AS time
-       FROM "UniversalServicePrices"
-       WHERE region = $1
-       GROUP BY service_category, service_name
-       ORDER BY MIN(universal_price_id)`,
+              COALESCE(MAX(NULLIF(BTRIM(s.description), '')), '') AS "desc",
+              CASE
+                WHEN MIN(NULLIF(SUBSTRING(p.recommended_price FROM '([0-9]+(?:\\.[0-9]+)?)'), '')::numeric) IS NULL
+                  THEN ''::text
+                ELSE 'from ' || CHR(36) || TO_CHAR(
+                  MIN(NULLIF(SUBSTRING(p.recommended_price FROM '([0-9]+(?:\\.[0-9]+)?)'), '')::numeric),
+                  'FM999999990.00'
+                )
+              END AS time
+       FROM "UniversalServicePrices" p
+       LEFT JOIN "Services" s
+         ON LOWER(BTRIM(s.name)) = LOWER(BTRIM(p.service_name))
+        AND s.service_active = true
+       WHERE p.region = $1
+       GROUP BY p.service_category, p.service_name
+       ORDER BY MIN(p.universal_price_id)`,
       [CONFIG.REGION]
     );
   } catch (err) {

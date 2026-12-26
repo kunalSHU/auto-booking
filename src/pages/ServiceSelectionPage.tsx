@@ -62,6 +62,7 @@ const ServiceSelectionPage: React.FC = () => {
   // Data State
   const [services, setServices] = useState<ServiceData[]>([]);
   const [categories, setCategories] = useState<string[]>(['All', 'Popular', 'Promo']);
+  const [servicesError, setServicesError] = useState(false);
   
   // UI State
   const [activeCat, setActiveCat] = useState('Popular');
@@ -85,17 +86,24 @@ const ServiceSelectionPage: React.FC = () => {
       try {
         const response = await apiClient.get('/api/services/universal');
         const data = response.data;
-        if (data.services) {
-          setServices(data.services);
-          const serviceCategories = Array.from(new Set<string>(
-            data.services.map((service: ServiceData) => service.cat)
-              .filter((category: string) => category !== 'All' && category !== 'Popular' && category !== 'Promo')
-          ));
-          setCategories(['All', 'Popular', 'Promo', ...serviceCategories]);
-          setActiveCat('Popular');
+        if (!Array.isArray(data.services)) {
+          throw new Error('Universal services response did not contain a service list');
         }
+
+        const serviceCatalog = data.services.filter((service: ServiceData) =>
+          !PACKAGES.some(pkg => service.name === `${pkg.tier} Package`)
+        );
+        setServices(serviceCatalog);
+        const serviceCategories = Array.from(new Set<string>(
+          serviceCatalog.map((service: ServiceData) => service.cat)
+            .filter((category: string) => category !== 'All' && category !== 'Popular' && category !== 'Promo')
+        ));
+        setCategories(['All', 'Popular', 'Promo', ...serviceCategories]);
+        setActiveCat('Popular');
+        setServicesError(false);
       } catch (error) {
         console.error('Error loading services:', error);
+        setServicesError(true);
       }
     };
     fetchServices();
@@ -468,10 +476,27 @@ const ServiceSelectionPage: React.FC = () => {
             return (
               <div key={pkg.id} className={`svc-card promo-card ${inCart ? 'in-cart' : ''}`} onClick={() => handleOpenPkgModal(pkg)}>
                 <div className="svc-card-img">
-                  <picture>
-                    <source type="image/webp" srcSet={`${photo.small} 480w, ${photo.medium} 800w`} sizes="(max-width: 640px) 96px, 500px" />
-                    <img src={photo.fallback} width="800" height="600" alt={photo.alt} loading="lazy" decoding="async" />
-                  </picture>
+                  {photo.serviceImage ? (
+                    <img
+                      src={photo.serviceImage}
+                      width="800"
+                      height="600"
+                      alt={`${pkg.tier} Package`}
+                      loading="lazy"
+                      decoding="async"
+                      onError={(event) => {
+                        if (!event.currentTarget.dataset.fallbackApplied) {
+                          event.currentTarget.dataset.fallbackApplied = 'true';
+                          event.currentTarget.src = photo.fallback;
+                        }
+                      }}
+                    />
+                  ) : (
+                    <picture>
+                      <source type="image/webp" srcSet={`${photo.small} 480w, ${photo.medium} 800w`} sizes="(max-width: 640px) 96px, 500px" />
+                      <img src={photo.fallback} width="800" height="600" alt={photo.alt} loading="lazy" decoding="async" />
+                    </picture>
+                  )}
                 </div>
                 <div className="svc-card-row">
                   <div className="svc-body">
@@ -500,10 +525,27 @@ const ServiceSelectionPage: React.FC = () => {
             return (
               <div key={svc.id} className={`svc-card ${inCart ? 'in-cart' : ''}`} onClick={() => handleToggleService(svc)}>
                 <div className="svc-card-img">
-                  <picture>
-                    <source type="image/webp" srcSet={`${photo.small} 480w, ${photo.medium} 800w`} sizes="(max-width: 640px) 96px, 500px" />
-                    <img src={photo.fallback} width="800" height="600" alt={photo.alt} loading="lazy" decoding="async" />
-                  </picture>
+                  {photo.serviceImage ? (
+                    <img
+                      src={photo.serviceImage}
+                      width="800"
+                      height="600"
+                      alt={svc.name}
+                      loading="lazy"
+                      decoding="async"
+                      onError={(event) => {
+                        if (!event.currentTarget.dataset.fallbackApplied) {
+                          event.currentTarget.dataset.fallbackApplied = 'true';
+                          event.currentTarget.src = photo.fallback;
+                        }
+                      }}
+                    />
+                  ) : (
+                    <picture>
+                      <source type="image/webp" srcSet={`${photo.small} 480w, ${photo.medium} 800w`} sizes="(max-width: 640px) 96px, 500px" />
+                      <img src={photo.fallback} width="800" height="600" alt={photo.alt} loading="lazy" decoding="async" />
+                    </picture>
+                  )}
                 </div>
                 <div className="svc-card-row">
                   <div className="svc-body">
@@ -535,7 +577,12 @@ const ServiceSelectionPage: React.FC = () => {
             );
           })}
 
-          {!filteredServices.length && !showPromo && (
+          {servicesError ? (
+            <div className="svc-empty" role="alert">
+              <h3>Services are temporarily unavailable</h3>
+              <p>We couldn't load the service list. Please try again later.</p>
+            </div>
+          ) : !filteredServices.length && !showPromo && (
             <div className="svc-empty">
               <h3>No services found</h3>
               <p>Try a different search or category.</p>

@@ -11,9 +11,9 @@
 
 .cart-sidebar {
   position: fixed;
-  top: 0;
+  top: var(--cart-panel-top, 0px);
   right: 0;
-  height: 100vh;
+  bottom: var(--cart-panel-bottom, 0px);
   width: 400px;
   background: white;
   box-shadow: -2px 0 8px rgba(0, 0, 0, 0.15);

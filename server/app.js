@@ -33,6 +33,7 @@ const pubsubRoutes = require('./routes/pubsubRoutes');
 const redisRoutes = require('./routes/redisRoutes');
 const otpRoutes = require('./routes/otpRoutes');
 const authRoutes = require('./routes/authRoutes');
+const publicServicesRoutes = require('./routes/publicServicesRoutes');
 const listenForMessages = require('./subscribers/notificationSubscriber');
 const { protect } = require('./middleware/authMiddleware');
 
@@ -48,6 +49,7 @@ app.use(express.json()); // Allows for POST/PUT parsing
 /* Public API routes */
 // The auth route must be public so the frontend can get a session token.
 app.use('/api/auth', authRoutes);
+app.use('/api/public/services', publicServicesRoutes);
 
 /* Protected API routes */
 // The 'protect' middleware will now run for all routes defined after this line.

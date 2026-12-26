@@ -68,4 +68,40 @@ describe('CartSidebar service removal', () => {
     expect(screen.getByText('Silver')).toBeInTheDocument();
     expect(screen.getAllByText('$159.95')).toHaveLength(2);
   });
+
+  it('positions the panel between the sticky page header and footer', () => {
+    const page = document.createElement('div');
+    page.className = 'vehicle-page-container';
+    const header = document.createElement('nav');
+    header.className = 'nav';
+    const footer = document.createElement('div');
+    footer.className = 'continue-bar';
+    page.append(header, footer);
+    document.body.appendChild(page);
+
+    jest.spyOn(header, 'getBoundingClientRect').mockReturnValue({
+      x: 0, y: 0, width: 0, height: 72, top: 0, right: 0, bottom: 72, left: 0, toJSON: () => ({}),
+    });
+    jest.spyOn(footer, 'getBoundingClientRect').mockReturnValue({
+      x: 0,
+      y: window.innerHeight - 64,
+      width: 0,
+      height: 64,
+      top: window.innerHeight - 64,
+      right: 0,
+      bottom: window.innerHeight,
+      left: 0,
+      toJSON: () => ({}),
+    });
+
+    const { unmount } = renderCart(makeCartItem());
+    try {
+      const panel = document.querySelector<HTMLElement>('.cart-sidebar');
+      expect(panel?.style.getPropertyValue('--cart-panel-top')).toBe('72px');
+      expect(panel?.style.getPropertyValue('--cart-panel-bottom')).toBe('64px');
+    } finally {
+      unmount();
+      page.remove();
+    }
+  });
 });
