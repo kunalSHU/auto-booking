@@ -14,6 +14,41 @@ const fetchWithTimeout = (url, options = {}, timeoutMs = 20000) => {
   ]);
 };
 
+router.get('/search', async (req, res) => {
+  const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
+  const terms = query.split(/\s+/).filter(Boolean);
+
+  if (query.length < 2 || query.length > 80) {
+    return res.status(400).json({ error: 'Search text must be between 2 and 80 characters' });
+  }
+
+  try {
+    const conditions = terms
+      .map((_, index) => `CONCAT_WS(' ', year::text, make, model, trim) ILIKE $${index + 1}`)
+      .join(' AND ');
+    const vehicles = await db.any(
+      `SELECT DISTINCT year, BTRIM(make) AS make, BTRIM(model) AS model, BTRIM(trim) AS model_trim
+       FROM "Vehicles"
+       WHERE year IS NOT NULL
+         AND NULLIF(BTRIM(make), '') IS NOT NULL
+         AND NULLIF(BTRIM(model), '') IS NOT NULL
+         AND NULLIF(BTRIM(trim), '') IS NOT NULL
+         AND ${conditions}
+       ORDER BY year DESC, make, model, model_trim
+       LIMIT 12`,
+      terms.map(term => `%${term}%`)
+    );
+
+    return res.json(vehicles.map(vehicle => ({
+      ...vehicle,
+      model_year: Number(vehicle.year),
+    })));
+  } catch (error) {
+    console.error('Error searching vehicles:', error);
+    return res.status(500).json({ error: 'Failed to search vehicles' });
+  }
+});
+
 router.get("/", async (req, res) => {
   try {
     const rawYear = req.query.year;
@@ -131,17 +166,20 @@ router.put('/:id', async (req, res, next) => {
 /* POST /api/vehicle - Save vehicle information */
 router.post("/", async (req, res, next) => {
   try {
-    const { vin, make, model, trim, year } = req.body;
-
-    console.log(req.body);
+    const { vin, make, model, trim, year, color } = req.body;
 
 
     if (!vin && (!make || !model || !year || !trim)) {
       return res.status(400).json({ error: "Either VIN or make/model/year is required" });
     }
 
+    const supportedPaints = new Set(['white', 'black', 'silver', 'gray', 'blue', 'red']);
+    const paintDescription = typeof color === 'string' && supportedPaints.has(color.toLowerCase())
+      ? color.toLowerCase()
+      : 'white';
+
     // If VIN provided, decode it to get vehicle details
-    let vehicleDetails = { make, model, year, trim };
+    let vehicleDetails = { make, model, year, trim, color: paintDescription };
     if (vin) {
       try {
         const vinResponse = await fetchFn(`https://vpic.nhtsa.dot.gov/api/vehicles/decodevinvalues/${vin}?format=json`);
@@ -161,6 +199,7 @@ router.post("/", async (req, res, next) => {
             model: vinData.Results[0].Model || model,
             year: vinData.Results[0].ModelYear || year,
             trim: vinData.Results[0].Trim || trim,
+            color: paintDescription,
             // ...vinData.Results[0]
           };
         }
@@ -171,7 +210,7 @@ router.post("/", async (req, res, next) => {
 
 
     // Construct the car image URL with proper encoding for special characters and spaces
-    const imageUrl = `https://cdn.imagin.studio/getImage?customer=pandahub-ca&make=${encodeURIComponent(vehicleDetails.make)}&modelFamily=${encodeURIComponent(vehicleDetails.model)}&modelYear=${vehicleDetails.year}&trim=${encodeURIComponent(vehicleDetails.trim)}&angle=28&zoomLevel=30&width=500&countryCode=us&paintdescription=white`;
+    const imageUrl = `https://cdn.imagin.studio/getImage?customer=pandahub-ca&make=${encodeURIComponent(vehicleDetails.make)}&modelFamily=${encodeURIComponent(vehicleDetails.model)}&modelYear=${vehicleDetails.year}&trim=${encodeURIComponent(vehicleDetails.trim)}&angle=28&zoomLevel=30&width=500&countryCode=us&paintdescription=${encodeURIComponent(vehicleDetails.color)}`;
 
     // Fetch the actual image and convert to base64
     let imageBase64 = null;

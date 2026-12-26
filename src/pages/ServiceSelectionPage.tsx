@@ -1,7 +1,8 @@
-import React, { useState, useEffect, useMemo } from 'react';
+import React, { useCallback, useState, useEffect, useMemo } from 'react';
 import { Navigate, useLocation, useNavigate } from 'react-router-dom';
 import { useCart, CartItem, CartService } from '../context/CartContext';
 import AppFooter from '../Components/AppFooter';
+import VehiclePickerModal, { SelectedVehicle } from '../Components/VehiclePickerModal';
 import '../styles/ServiceSelectionPage.css';
 import apiClient from '../apiServer/api';
 import { getServicePhoto } from '../utils/servicePhotos';
@@ -13,8 +14,19 @@ interface VehicleData {
   model: string;
   trim: string;
   year: string;
+  color?: string;
   location?: string;
   imageBase64?: string | null;
+}
+
+interface MaintenancePackage {
+  id: string;
+  tier: string;
+  priceSmall: string;
+  priceLarge: string;
+  services: string[];
+  sub: string;
+  featured?: boolean;
 }
 
 interface Question {
@@ -33,7 +45,7 @@ interface ServiceData {
   price?: string; // Some might have fixed prices, others "Quote"
 }
 
-const PACKAGES = [
+const PACKAGES: MaintenancePackage[] = [
   { id: 'bronze', tier: 'Bronze', priceSmall: '$119.95', priceLarge: '$149.95', services: ['Oil Change', 'Vehicle Health Check'], sub: 'Essential' },
   { id: 'silver', tier: 'Silver', priceSmall: '$159.95', priceLarge: '$189.95', services: ['Oil Change', 'Alignment Inspection', 'Vehicle Health Check'], sub: 'Popular', featured: true },
   { id: 'gold', tier: 'Gold', priceSmall: '$319.95', priceLarge: '$349.95', services: ['Oil Change', 'Alignment Inspection', 'Brake Fluid Flush', 'Cabin Air Filter', 'Vehicle Health Check'], sub: 'Complete' }
@@ -47,7 +59,7 @@ const ServiceSelectionPage: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { vehicle: navVehicle, imageBase64 } = (location.state as { vehicle: VehicleData; imageBase64: string | null }) || { vehicle: null, imageBase64: null };
-  const { addToCart, items, updateCartItem, replacePackageForVehicle } = useCart();
+  const { addToCart, items, updateCartItem } = useCart();
 
   // Load vehicle from session storage if missing (per template logic)
   const vehicle = useMemo(() => {
@@ -65,13 +77,14 @@ const ServiceSelectionPage: React.FC = () => {
   const [servicesError, setServicesError] = useState(false);
   
   // UI State
-  const [activeCat, setActiveCat] = useState('Popular');
+  const [activeCat, setActiveCat] = useState('All');
   const [searchTerm, setSearchTerm] = useState('');
   const [isCartOpen, setIsCartOpen] = useState(false);
+  const [isVehiclePickerOpen, setIsVehiclePickerOpen] = useState(false);
   
   // Modal State
   const [modalSvc, setModalSvc] = useState<ServiceData | null>(null);
-  const [modalPkg, setModalPkg] = useState<any | null>(null);
+  const [modalPkg, setModalPkg] = useState<MaintenancePackage | null>(null);
   const [modalAnswers, setModalAnswers] = useState<Record<number, string>>({});
   const [modalEditMode, setModalEditMode] = useState(false);
   const [isHcOpen, setIsHcOpen] = useState(false);
@@ -99,7 +112,7 @@ const ServiceSelectionPage: React.FC = () => {
             .filter((category: string) => category !== 'All' && category !== 'Popular' && category !== 'Promo')
         ));
         setCategories(['All', 'Popular', 'Promo', ...serviceCategories]);
-        setActiveCat('Popular');
+        setActiveCat('All');
         setServicesError(false);
       } catch (error) {
         console.error('Error loading services:', error);
@@ -181,7 +194,7 @@ const ServiceSelectionPage: React.FC = () => {
     setIsCartOpen(false);
   };
 
-  const handleOpenPkgModal = (pkg: any) => {
+  const handleOpenPkgModal = (pkg: MaintenancePackage) => {
     setModalPkg(pkg);
     setModalSvc(null);
     setIsHcOpen(false);
@@ -197,6 +210,25 @@ const ServiceSelectionPage: React.FC = () => {
   const handleModalAnswerChange = (qi: number, val: string) => {
     setModalAnswers(prev => ({ ...prev, [qi]: val }));
   };
+  const closeVehiclePicker = useCallback(() => setIsVehiclePickerOpen(false), []);
+  const handleChangeVehicle = (selected: SelectedVehicle, selectedImage: string | null) => {
+    const updatedVehicle = { ...selected, imageBase64: selectedImage };
+    sessionStorage.setItem('autovivo_vehicle', JSON.stringify(updatedVehicle));
+    const selectedKey = selected.vin || `${selected.make}-${selected.model}-${selected.year}`;
+    const existingItem = items.find(item => {
+      const itemKey = item.vehicle.vin || `${item.vehicle.make}-${item.vehicle.model}-${item.vehicle.year}`;
+      return itemKey === selectedKey;
+    });
+    if (existingItem) {
+      updateCartItem(existingItem.id, {
+        ...existingItem,
+        vehicle: { ...existingItem.vehicle, color: selected.color },
+        imageBase64: selectedImage,
+      });
+    }
+    setIsVehiclePickerOpen(false);
+    navigate('/select-services', { state: { vehicle: updatedVehicle, imageBase64: selectedImage } });
+  };
 
   const isModalReady = useMemo(() => {
     if (modalPkg) return true;
@@ -209,46 +241,57 @@ const ServiceSelectionPage: React.FC = () => {
     });
   }, [modalSvc, modalPkg, modalAnswers]);
 
+  const handleSelectPackage = (pkg: MaintenancePackage) => {
+    if (!vehicle || cartPkgId === pkg.tier) return;
+
+    const newPrice = parseFloat((isLarge ? pkg.priceLarge : pkg.priceSmall).replace('$', ''));
+    const oldPrice = cartPkgId
+      ? parseFloat(PACKAGES.find(existing => existing.tier === cartPkgId)?.[isLarge ? 'priceLarge' : 'priceSmall'].replace('$', '') || '0')
+      : 0;
+    const newItem: CartItem = {
+      ...(vehicleCartItem || {
+        id: '',
+        vehicle: {
+          vin: vehicle.vin || '',
+          make: vehicle.make,
+          model: vehicle.model,
+          trim: vehicle.trim || '',
+          year: String(vehicle.year),
+          color: vehicle.color,
+        },
+        imageBase64: selectedVehicleImage || null,
+        packageName: null,
+        services: [],
+        totalPrice: 0,
+      }),
+      vehicle: {
+        vin: vehicleCartItem?.vehicle.vin || vehicle.vin || '',
+        make: vehicle.make,
+        model: vehicle.model,
+        trim: vehicle.trim || '',
+        year: String(vehicle.year),
+        color: vehicle.color || vehicleCartItem?.vehicle.color,
+      },
+      imageBase64: selectedVehicleImage || vehicleCartItem?.imageBase64 || null,
+      packageName: pkg.tier,
+      totalPrice: (vehicleCartItem?.totalPrice || 0) - oldPrice + newPrice,
+    };
+
+    if (vehicleCartItem) {
+      updateCartItem(vehicleCartItem.id, newItem);
+    } else {
+      addToCart(newItem);
+    }
+  };
+
   const handleAddToCart = () => {
     if (!vehicle) return;
 
     if (modalPkg) {
-      const price = isLarge ? modalPkg.priceLarge : modalPkg.priceSmall;
-      const alreadySelected = cartPkgId === modalPkg.tier;
-      
-      if (alreadySelected) {
-        // Remove package
-        const newItem: CartItem = {
-          ...(vehicleCartItem || {
-            id: '',
-            vehicle,
-            imageBase64,
-            packageName: null,
-            services: [],
-            totalPrice: 0
-          }),
-          packageName: null,
-          totalPrice: (vehicleCartItem?.totalPrice || 0) - parseFloat(price.replace('$', ''))
-        };
-        replacePackageForVehicle(vehicle, newItem);
+      if (cartPkgId === modalPkg.tier) {
+        handleRemovePackage();
       } else {
-        // Add package
-        const oldPrice = cartPkgId ? parseFloat(PACKAGES.find(p => p.tier === cartPkgId)?.[isLarge ? 'priceLarge' : 'priceSmall'].replace('$', '') || '0') : 0;
-        const newPkgPrice = parseFloat(price.replace('$', ''));
-        
-        const newItem: CartItem = {
-          ...(vehicleCartItem || {
-            id: '',
-            vehicle,
-            imageBase64,
-            packageName: null,
-            services: [],
-            totalPrice: 0
-          }),
-          packageName: modalPkg.tier,
-          totalPrice: (vehicleCartItem?.totalPrice || 0) - oldPrice + newPkgPrice
-        };
-        replacePackageForVehicle(vehicle, newItem);
+        handleSelectPackage(modalPkg);
       }
       handleCloseModal();
     } else if (modalSvc) {
@@ -408,9 +451,11 @@ const ServiceSelectionPage: React.FC = () => {
             )}
           </span>
           <span className="vb-name">{vehicle?.year} {vehicle?.make} {vehicle?.model} {vehicle?.trim}</span>
+          {vehicle?.color && <span className="vb-color-tag">{vehicle.color.charAt(0).toUpperCase()}{vehicle.color.slice(1)}</span>}
           <span className="vb-sep"></span>
           <span className="vb-loc"><svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0z"/><circle cx="12" cy="10" r="3"/></svg><span>{vehicle?.location || 'Select Location'}</span></span>
         </div>
+        <button className="vb-edit-button" type="button" onClick={() => setIsVehiclePickerOpen(true)}>Edit vehicle</button>
         <button className="vb-cart-btn" onClick={() => setIsCartOpen(true)} type="button" aria-label="View cart">
           <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><circle cx="6" cy="14" r="1"/><circle cx="13" cy="14" r="1"/><path d="M1 1h2l1.7 8.5a1 1 0 0 0 1 .8h7.1a1 1 0 0 0 1-.7L15 4H5"/></svg>
           Cart
@@ -433,10 +478,12 @@ const ServiceSelectionPage: React.FC = () => {
       <main className="page">
         <header className="anim">
           <div className="page-eyebrow">Step 2 of 3</div>
-          <h1 className="page-title">Choose Your Services</h1>
-          <p className="page-sub">Select a package or individual services — or mix and match both.</p>
+          <h1 className="page-title">Choose Your Package</h1>
+          <p className="page-sub">Choose a maintenance package or build a service plan that fits your vehicle.</p>
         </header>
 
+        <div className="service-page-layout">
+          <div className="service-main-column">
         <div className="svc-controls anim d1">
           <div className="svc-search-wrap">
             <span className="svc-search-icon"><svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round"><circle cx="7" cy="7" r="5"/><path d="M12 12l3 3"/></svg></span>
@@ -466,56 +513,58 @@ const ServiceSelectionPage: React.FC = () => {
           ))}
         </div>
 
-        <div className="svc-grid">
-          {/* Promo Packages */}
-          {showPromo && PACKAGES.map((pkg, index) => {
-            const price = isLarge ? pkg.priceLarge : pkg.priceSmall;
-            const inCart = cartPkgId === pkg.tier;
-            const photo = getServicePhoto({ name: `${pkg.tier} Package`, cat: 'Packages' }, index, usedPhotos.slice(-3));
-            usedPhotos.push(photo.key);
-            return (
-              <div key={pkg.id} className={`svc-card promo-card ${inCart ? 'in-cart' : ''}`} onClick={() => handleOpenPkgModal(pkg)}>
-                <div className="svc-card-img">
-                  {photo.serviceImage ? (
-                    <img
-                      src={photo.serviceImage}
-                      width="800"
-                      height="600"
-                      alt={`${pkg.tier} Package`}
-                      loading="lazy"
-                      decoding="async"
-                      onError={(event) => {
-                        if (!event.currentTarget.dataset.fallbackApplied) {
-                          event.currentTarget.dataset.fallbackApplied = 'true';
-                          event.currentTarget.src = photo.fallback;
-                        }
-                      }}
-                    />
-                  ) : (
-                    <picture>
-                      <source type="image/webp" srcSet={`${photo.small} 480w, ${photo.medium} 800w`} sizes="(max-width: 640px) 96px, 500px" />
-                      <img src={photo.fallback} width="800" height="600" alt={photo.alt} loading="lazy" decoding="async" />
-                    </picture>
-                  )}
-                </div>
-                <div className="svc-card-row">
-                  <div className="svc-body">
-                    <div className="svc-name"><span className={`pkg-dot pkg-dot-${pkg.id}`} aria-hidden="true"></span>{pkg.tier} Package</div>
-                    <div className="svc-meta">
-                      <span className="svc-cat promo">Promo</span>
-                      <span className="svc-time">from {price}</span>
-                      {pkg.featured && <span className="svc-has-qs">Most Popular</span>}
-                    </div>
-                    <div className="svc-desc">{pkg.services.join(' · ')}</div>
-                  </div>
-                  <button className={`svc-add promo-add ${inCart ? 'added' : ''}`} type="button" aria-label={`${inCart ? 'Remove' : 'Add'} ${pkg.tier} Package`}>
-                    {inCart ? '✓' : '+'}
-                  </button>
-                </div>
+        {showPromo && (
+          <section className="package-section" aria-labelledby="package-section-title">
+            <div className="package-section-heading">
+              <div>
+                <span className="page-eyebrow">Good care, made simple</span>
+                <h2 id="package-section-title">Maintenance packages</h2>
               </div>
-            );
-          })}
+              <span className="package-section-note">Starting prices shown for your vehicle</span>
+            </div>
+            <div className="package-grid">
+              {PACKAGES.map(pkg => {
+                const price = isLarge ? pkg.priceLarge : pkg.priceSmall;
+                const inCart = cartPkgId === pkg.tier;
+                return (
+                  <article key={pkg.id} className={`package-option-card${inCart ? ' selected' : ''}`}>
+                    <label className="package-option-label">
+                      <input
+                        type="radio"
+                        name="maintenance-package"
+                        value={pkg.tier}
+                        checked={inCart}
+                        onChange={() => handleSelectPackage(pkg)}
+                      />
+                      <span className={`package-option-mark package-option-mark-${pkg.id}`} aria-hidden="true">
+                        {pkg.tier.slice(0, 1)}
+                      </span>
+                      <span className="package-option-copy">
+                        <span className="package-option-title-row">
+                          <strong>{pkg.tier} Package</strong>
+                          {pkg.featured && <span className="package-popular-badge">Most popular</span>}
+                        </span>
+                        <span className="package-option-sub">{pkg.sub} maintenance plan</span>
+                        <span className="package-option-services">{pkg.services.join(' · ')}</span>
+                      </span>
+                      <span className="package-option-price">
+                        <small>Starting at</small>
+                        <strong>{price}</strong>
+                        <small>{isLarge ? 'Truck / large SUV' : 'Car / small SUV'}</small>
+                      </span>
+                    </label>
+                    <button className="package-info-link" type="button" onClick={() => handleOpenPkgModal(pkg)}>
+                      Package info
+                      <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m6 3 5 5-5 5" /></svg>
+                    </button>
+                  </article>
+                );
+              })}
+            </div>
+          </section>
+        )}
 
+        <div className="svc-grid">
           {/* Regular Services */}
           {filteredServices.map((svc, index) => {
             const inCart = cartServices.some(s => s.title === svc.name);
@@ -588,6 +637,60 @@ const ServiceSelectionPage: React.FC = () => {
               <p>Try a different search or category.</p>
             </div>
           )}
+        </div>
+          </div>
+
+          <aside className="package-summary-card" aria-labelledby="package-summary-title">
+            <div className="package-summary-heading">
+              <h2 id="package-summary-title">Summary</h2>
+              <span>Step 2 of 3</span>
+            </div>
+            <div className="package-summary-vehicle">
+              {selectedVehicleImage ? (
+                <img src={selectedVehicleImage} alt={`${vehicle.year} ${vehicle.make} ${vehicle.model}`} />
+              ) : (
+                <span className="package-summary-car-placeholder" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round"><path d="m3 13 1.6-4.3A2.5 2.5 0 0 1 7 7h10a2.5 2.5 0 0 1 2.4 1.7L21 13v5h-2v-2H5v2H3z" /><path d="M5 13h14M7 16h.01M17 16h.01" /></svg>
+                </span>
+              )}
+              <div>
+                <strong>{vehicle.year} {vehicle.make} {vehicle.model}</strong>
+                <span>{[vehicle.trim, vehicle.color && `${vehicle.color.charAt(0).toUpperCase()}${vehicle.color.slice(1)}`].filter(Boolean).join(' · ')}</span>
+              </div>
+            </div>
+            <div className="package-summary-selections">
+              {cartPkgId ? (
+                <div className="package-summary-line">
+                  <span><span className={`pkg-dot pkg-dot-${cartPkgId.toLowerCase()}`} aria-hidden="true" />{cartPkgId} Maintenance Package</span>
+                  <strong>{PACKAGES.find(pkg => pkg.tier === cartPkgId)?.[isLarge ? 'priceLarge' : 'priceSmall']}</strong>
+                </div>
+              ) : null}
+              {cartServices.map(service => (
+                <div className="package-summary-line" key={service.title}>
+                  <span>{service.title}</span>
+                  <strong>{service.price}</strong>
+                </div>
+              ))}
+              {cartCount === 0 && (
+                <p className="package-summary-empty">Choose a package or add an individual service to continue.</p>
+              )}
+            </div>
+            <div className="package-summary-total">
+              <span>Estimated total</span>
+              <strong>{cartTotalText}</strong>
+            </div>
+            <p className="package-summary-note">Package prices are starting rates. Individual service estimates are confirmed before booking.</p>
+            <button
+              className="package-summary-continue"
+              type="button"
+              disabled={cartCount === 0}
+              onClick={() => navigate('/booking-appointment')}
+            >
+              Continue
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M5 3l6 5-6 5" /></svg>
+            </button>
+            <button className="package-summary-view-cart" type="button" onClick={() => setIsCartOpen(true)}>View cart</button>
+          </aside>
         </div>
       </main>
 
@@ -819,6 +922,12 @@ const ServiceSelectionPage: React.FC = () => {
           </button>
         </div>
       </div>
+
+      <VehiclePickerModal
+        isOpen={isVehiclePickerOpen}
+        onClose={closeVehiclePicker}
+        onAddCar={handleChangeVehicle}
+      />
 
     </div>
   );

@@ -7,6 +7,7 @@ export interface VehicleData {
   model: string;
   trim: string;
   year: string;
+  color?: string;
 }
 
 export interface CartService {

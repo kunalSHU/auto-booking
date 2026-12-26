@@ -1,8 +1,9 @@
-import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import React, { useCallback, useEffect, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 import AppFooter from '../Components/AppFooter';
 import { useCart } from '../context/CartContext';
 import { getCartSelectionCount } from '../utils/cartPricing';
+import VehiclePickerModal, { SelectedVehicle } from '../Components/VehiclePickerModal';
 import '../styles/LandingPage.css';
 
 const heroSlides = [
@@ -125,13 +126,15 @@ interface LandingPageProps {
 }
 
 const LandingPage: React.FC<LandingPageProps> = ({ onCartClick }) => {
-  const { items } = useCart();
+  const { items, updateCartItem } = useCart();
+  const navigate = useNavigate();
   const [activeSlide, setActiveSlide] = useState(0);
   const [isHeroPaused, setIsHeroPaused] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [activeReviewPage, setActiveReviewPage] = useState(0);
   const [reviewsPerPage, setReviewsPerPage] = useState(() => window.matchMedia('(max-width: 640px)').matches ? 1 : 3);
   const [menuOpen, setMenuOpen] = useState(false);
   const [isCartDismissed, setIsCartDismissed] = useState(false);
+  const [isVehiclePickerOpen, setIsVehiclePickerOpen] = useState(false);
   const cartCount = getCartSelectionCount(items);
 
   useEffect(() => {
@@ -162,6 +165,30 @@ const LandingPage: React.FC<LandingPageProps> = ({ onCartClick }) => {
   const showPreviousSlide = () => setActiveSlide(current => (current - 1 + heroSlides.length) % heroSlides.length);
   const showNextSlide = () => setActiveSlide(current => (current + 1) % heroSlides.length);
   const closeMenu = () => setMenuOpen(false);
+  const closeVehiclePicker = useCallback(() => setIsVehiclePickerOpen(false), []);
+  const openVehiclePicker = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault();
+    closeMenu();
+    setIsVehiclePickerOpen(true);
+  };
+  const handleAddCar = (vehicle: SelectedVehicle, imageBase64: string | null) => {
+    const selectedVehicle = { ...vehicle, imageBase64 };
+    sessionStorage.setItem('autovivo_vehicle', JSON.stringify(selectedVehicle));
+    const vehicleKey = vehicle.vin || `${vehicle.make}-${vehicle.model}-${vehicle.year}`;
+    const existingCartItem = items.find(item => {
+      const itemKey = item.vehicle.vin || `${item.vehicle.make}-${item.vehicle.model}-${item.vehicle.year}`;
+      return itemKey === vehicleKey;
+    });
+    if (existingCartItem) {
+      updateCartItem(existingCartItem.id, {
+        ...existingCartItem,
+        vehicle: { ...existingCartItem.vehicle, color: vehicle.color },
+        imageBase64,
+      });
+    }
+    setIsVehiclePickerOpen(false);
+    navigate('/select-services', { state: { vehicle: selectedVehicle, imageBase64 } });
+  };
 
   return (
     <div className="landing-page home-poc">
@@ -186,9 +213,9 @@ const LandingPage: React.FC<LandingPageProps> = ({ onCartClick }) => {
           <a href="#process" onClick={closeMenu}>About</a>
           <a href="#reviews" onClick={closeMenu}>Reviews</a>
           <a href="#contact" onClick={closeMenu}>Contact</a>
-          <Link className="landing-mobile-book" to="/select-vehicle" onClick={closeMenu}>Book Now</Link>
+          <Link className="landing-mobile-book" to="/select-vehicle" onClick={openVehiclePicker}>Book Now</Link>
         </nav>
-        <Link className="landing-book-button" to="/select-vehicle">Book Now</Link>
+        <Link className="landing-book-button" to="/select-vehicle" onClick={openVehiclePicker}>Book Now</Link>
       </header>
 
       <main>
@@ -228,7 +255,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onCartClick }) => {
                 on your schedule.
               </p>
               <div className="home-poc-hero-actions">
-                <Link className="home-poc-button home-poc-button-primary" to="/select-vehicle">Book Now</Link>
+                <Link className="home-poc-button home-poc-button-primary" to="/select-vehicle" onClick={openVehiclePicker}>Book Now</Link>
                 <a className="home-poc-button home-poc-button-ghost" href="/autovivo-services.html">Services</a>
               </div>
               <div className="home-poc-hero-stats" aria-label="Key statistics">
@@ -367,7 +394,7 @@ const LandingPage: React.FC<LandingPageProps> = ({ onCartClick }) => {
               </div>
             </div>
             <p className="home-poc-compare-footnote">Estimates are based on typical shop and dealership service times. Your experience may vary.</p>
-            <div className="home-poc-compare-cta"><Link className="home-poc-button home-poc-button-primary" to="/select-vehicle">Book Now</Link></div>
+            <div className="home-poc-compare-cta"><Link className="home-poc-button home-poc-button-primary" to="/select-vehicle" onClick={openVehiclePicker}>Book Now</Link></div>
           </div>
         </section>
 
@@ -439,12 +466,18 @@ const LandingPage: React.FC<LandingPageProps> = ({ onCartClick }) => {
             <span className="home-poc-eyebrow">Ready to Get Started?</span>
             <h2 id="cta-title">Great Service<br />Starts With<br /><span>One Click.</span></h2>
             <p>Join drivers who've discovered a better way to take care of their vehicles. Book your first service today — it only takes a minute.</p>
-            <Link className="home-poc-button home-poc-button-primary" to="/select-vehicle">Book Now</Link>
+            <Link className="home-poc-button home-poc-button-primary" to="/select-vehicle" onClick={openVehiclePicker}>Book Now</Link>
           </div>
         </section>
       </main>
 
       <AppFooter />
+
+      <VehiclePickerModal
+        isOpen={isVehiclePickerOpen}
+        onClose={closeVehiclePicker}
+        onAddCar={handleAddCar}
+      />
 
       {cartCount > 0 && !isCartDismissed && (
         <div className="home-poc-floating-cart">

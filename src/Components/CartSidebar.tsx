@@ -6,9 +6,10 @@ import '../styles/CartSidebar.css';
 interface CartSidebarProps {
   isOpen: boolean;
   onClose: () => void;
+  onCheckout?: () => void;
 }
 
-const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose }) => {
+const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose, onCheckout }) => {
   const { items, removeFromCart, removeVehicleCart, updateCartItem } = useCart();
   const [panelInsets, setPanelInsets] = useState({ top: 0, bottom: 0 });
   const totalItems = getCartSelectionCount(items);
@@ -88,7 +89,7 @@ const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose }) => {
     <>
       {/* Overlay */}
       {isOpen && (
-        <div className="cart-overlay" onClick={onClose} />
+        <div className="cart-sidebar-overlay" onClick={onClose} />
       )}
 
       {/* Sidebar */}
@@ -117,7 +118,11 @@ const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose }) => {
                         <h4>
                           {vehicle.year} {vehicle.make} {vehicle.model}
                         </h4>
-                        {vehicle.trim && <p className="vehicle-trim">{vehicle.trim}</p>}
+                        {(vehicle.trim || vehicle.color) && (
+                          <p className="vehicle-trim">
+                            {[vehicle.trim, vehicle.color && `${vehicle.color.charAt(0).toUpperCase()}${vehicle.color.slice(1)}`].filter(Boolean).join(' · ')}
+                          </p>
+                        )}
                       </div>
                       {vehicleItems[0].imageBase64 && (
                         <img
@@ -190,8 +195,15 @@ const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose }) => {
               <strong>{totalPrice}</strong>
             </div>
           </div>
-          <button className="checkout-btn">
-            Proceed to Checkout
+          <button
+            className="checkout-btn"
+            disabled={items.length === 0}
+            onClick={() => {
+              onClose();
+              onCheckout?.();
+            }}
+          >
+            Next: Schedule
           </button>
         </div>
       </div>

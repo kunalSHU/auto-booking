@@ -71,13 +71,14 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
     const vehicleLookupRef = useRef<VehicleLookupEntry | null>(null);
     const [vehicleImage, setVehicleImage] = useState<{ signature: string; value: string | null } | null>(null);
 
-    // To prevent clearing fields when auto-filling from VIN
-    const isAutoFilling = React.useRef(false);
-
     // UI State
     const [vehicleEntryMode, setVehicleEntryMode] = useState<'ymm' | 'vin'>(() =>
         new URLSearchParams(window.location.search).get('id') === 'vin' ? 'vin' : 'ymm'
     );
+    const [vehicleSearch, setVehicleSearch] = useState('');
+    const [vehicleSuggestions, setVehicleSuggestions] = useState<VehicleOption[]>([]);
+    const [vehicleSearchLoading, setVehicleSearchLoading] = useState(false);
+    const [vehicleSearchError, setVehicleSearchError] = useState('');
     const [isVinTooltipOpen, setIsVinTooltipOpen] = useState(false);
     const [isCartDismissed, setIsCartDismissed] = useState(false);
     const [isLoading, setIsLoading] = useState(false);
@@ -85,131 +86,69 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
     const [decodeResult, setDecodeResult] = useState<'success' | 'partial' | 'unrecognized' | 'none'>('none');
 
     // Data State
-    const [years, setYears] = useState<number[]>([]);
-    const [makes, setMakes] = useState<VehicleOption[]>([]);
-    const [models, setModels] = useState<VehicleOption[]>([]);
-    const [trims, setTrims] = useState<VehicleOption[]>([]);
-
-    const [loadingYears, setLoadingYears] = useState(false);
-    const [loadingMakes, setLoadingMakes] = useState(false);
-    const [loadingModels, setLoadingModels] = useState(false);
-    const [loadingTrims, setLoadingTrims] = useState(false);
-
     const isVehicleComplete = Boolean(
         vehicleData.year &&
         vehicleData.make &&
         vehicleData.model &&
-        !loadingTrims &&
-        (trims.length === 0 || vehicleData.trim)
+        vehicleData.trim
     );
     const vehicleSignature = getVehicleSignature(vehicleData);
     const selectedVehicleImage = vehicleImage?.signature === vehicleSignature ? vehicleImage.value : null;
 
     useEffect(() => {
+        const query = vehicleSearch.trim();
+        if (vehicleEntryMode !== 'ymm' || query.length < 2 || isVehicleComplete) {
+            setVehicleSuggestions([]);
+            setVehicleSearchError('');
+            setVehicleSearchLoading(false);
+            return undefined;
+        }
+
         let active = true;
-        const fetchYears = async () => {
-            setLoadingYears(true);
+        setVehicleSearchLoading(true);
+        setVehicleSearchError('');
+        const timer = window.setTimeout(async () => {
             try {
-                const response = await apiClient.get<number[]>('/api/vehicle');
-                if (active) setYears(response.data);
+                const response = await apiClient.get<VehicleOption[]>('/api/vehicle/search', {
+                    params: { q: query },
+                });
+                if (active) setVehicleSuggestions(response.data);
             } catch (error) {
-                console.error("Error fetching vehicle years:", error);
-                if (active) setYears([]);
+                console.error('Error searching vehicles:', error);
+                if (active) {
+                    setVehicleSuggestions([]);
+                    setVehicleSearchError('We could not search vehicles right now. Please try again.');
+                }
             } finally {
-                if (active) setLoadingYears(false);
+                if (active) setVehicleSearchLoading(false);
             }
+        }, 250);
+
+        return () => {
+            active = false;
+            window.clearTimeout(timer);
         };
-        fetchYears();
-        return () => { active = false; };
-    }, []);
+    }, [vehicleSearch, vehicleEntryMode, isVehicleComplete]);
 
-    // Fetch Makes when Year changes
-    useEffect(() => {
-        if (!vehicleData.year) {
-            setMakes([]); setModels([]); setTrims([]);
-            return;
-        }
-        const fetchMakes = async () => {
-            setLoadingMakes(true);
-            try {
-                const response = await apiClient.get<VehicleOption[]>(`/api/vehicle?year=${vehicleData.year}`);
-                setMakes(response.data);
-
-                if (!isAutoFilling.current) {
-                    setModels([]); setTrims([]);
-                    setVehicleData((prev) => ({ ...prev, make: "", model: "", trim: "" }));
-                }
-            } catch (error) {
-                console.error("Error fetching makes:", error);
-                setMakes([]);
-            }
-            finally { setLoadingMakes(false); }
-        };
-        fetchMakes();
-    }, [vehicleData.year]);
-
-    // Fetch Models when Make changes
-    useEffect(() => {
-        if (!vehicleData.year || !vehicleData.make) {
-            setModels([]); setTrims([]);
-            return;
-        }
-        const fetchModels = async () => {
-            setLoadingModels(true);
-            try {
-                const response = await apiClient.get<VehicleOption[]>(
-                    `/api/vehicle?year=${vehicleData.year}&make=${encodeURIComponent(vehicleData.make)}`
-                );
-                setModels(response.data);
-
-                if (!isAutoFilling.current) {
-                    setTrims([]);
-                    setVehicleData((prev) => ({ ...prev, model: "", trim: "" }));
-                }
-            } catch (error) {
-                console.error("Error fetching models:", error);
-                setModels([]);
-            }
-            finally { setLoadingModels(false); }
-        };
-        fetchModels();
-    }, [vehicleData.year, vehicleData.make]);
-
-    // Fetch Trims when Model changes
-    useEffect(() => {
-        if (!vehicleData.year || !vehicleData.make || !vehicleData.model) {
-            setTrims([]);
-            return;
-        }
-        const fetchTrims = async () => {
-            setLoadingTrims(true);
-            try {
-                const response = await apiClient.get<VehicleOption[]>(
-                    `/api/vehicle?year=${vehicleData.year}&make=${encodeURIComponent(vehicleData.make)}&model=${encodeURIComponent(vehicleData.model)}`
-                );
-                const data = response.data;
-                setTrims(Array.isArray(data) ? data : [data]);
-
-                if (!isAutoFilling.current) {
-                    setVehicleData((prev) => ({ ...prev, trim: "" }));
-                }
-            } catch (error) {
-                console.error("Error fetching trims:", error);
-                setTrims([]);
-            }
-            finally { setLoadingTrims(false); }
-        };
-        fetchTrims();
-    }, [vehicleData.year, vehicleData.make, vehicleData.model]);
+    const handleSelectVehicle = (option: VehicleOption) => {
+        const year = String(option.model_year);
+        const trim = option.model_trim || '';
+        setVehicleData(previous => ({
+            ...previous,
+            vin: '',
+            year,
+            make: option.make,
+            model: option.model || '',
+            trim,
+        }));
+        setVehicleSearch([year, option.make, option.model, trim].filter(Boolean).join(' '));
+        setVehicleSuggestions([]);
+        setVehicleSearchError('');
+    };
 
     useEffect(() => {
         if (
-            !isVehicleComplete ||
-            loadingYears ||
-            loadingMakes ||
-            loadingModels ||
-            loadingTrims ||
-            !vehicleData.trim
+            !isVehicleComplete
         ) return undefined;
 
         const signature = getVehicleSignature(vehicleData);
@@ -246,28 +185,25 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
         };
     }, [
         isVehicleComplete,
-        loadingYears,
-        loadingMakes,
-        loadingModels,
-        loadingTrims,
         vehicleData,
     ]);
 
     const handleInputChange = (field: string, value: string) => {
-        isAutoFilling.current = false;
-        setVehicleData((prev) => ({ ...prev, [field]: value }));
         if (field === 'vin') {
+            setVehicleData((prev) => ({
+                ...prev,
+                vin: value,
+                year: '',
+                make: '',
+                model: '',
+                trim: '',
+            }));
+            setVehicleSearch('');
+            setVehicleSuggestions([]);
             setDecodeResult('none');
+            return;
         }
-    };
-
-    const handleVehicleTabKeyDown = (event: React.KeyboardEvent<HTMLButtonElement>) => {
-        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-        const nextMode = vehicleEntryMode === 'ymm' ? 'vin' : 'ymm';
-        setVehicleEntryMode(nextMode);
-        event.currentTarget.parentElement
-            ?.querySelector<HTMLButtonElement>(`[data-id-tab="${nextMode}"]`)
-            ?.focus();
+        setVehicleData((prev) => ({ ...prev, [field]: value }));
     };
 
     const handleDecodeVin = async () => {
@@ -275,7 +211,6 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
 
         setIsDecoding(true);
         setDecodeResult('none');
-        isAutoFilling.current = true;
 
         try {
             const response = await apiClient.post<VehicleLookupResponse>('/api/vehicle', { vin: vehicleData.vin });
@@ -291,6 +226,9 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
                     trim: trim || vehicleData.trim,
                 };
                 setVehicleData(updatedVehicleData);
+                setVehicleSearch([updatedVehicleData.year, updatedVehicleData.make, updatedVehicleData.model, updatedVehicleData.trim]
+                    .filter(Boolean)
+                    .join(' '));
                 const signature = getVehicleSignature(updatedVehicleData);
                 const lookup: VehicleLookupEntry = {
                     signature,
@@ -312,12 +250,9 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
             }
         } catch (error) {
             console.error('Error decoding VIN:', error);
-            isAutoFilling.current = false;
             setDecodeResult('unrecognized');
         } finally {
             setIsDecoding(false);
-            // We keep isAutoFilling.current = true for a short bit so effects can run
-            setTimeout(() => { isAutoFilling.current = false; }, 1000);
         }
     };
 
@@ -450,48 +385,102 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
                         </span>
                     </div>
 
-                    <div className="id-tabs" role="tablist" aria-label="How would you like to identify your vehicle?">
-                        <button
-                            className={`id-tab ${vehicleEntryMode === 'ymm' ? 'is-active' : ''}`}
-                            id="tab-ymm"
-                            data-id-tab="ymm"
-                            role="tab"
-                            type="button"
-                            aria-selected={vehicleEntryMode === 'ymm'}
-                            aria-controls="ymm-panel"
-                            tabIndex={vehicleEntryMode === 'ymm' ? 0 : -1}
-                            onClick={() => setVehicleEntryMode('ymm')}
-                            onKeyDown={handleVehicleTabKeyDown}
-                        >
-                            <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                                <path d="M3 6h18M7 12h10M10 18h4" />
+                    <div className="vehicle-search-block">
+                        <label className="field-label" htmlFor="vehicle-search">What do you drive?</label>
+                        <div className="vehicle-search-wrap">
+                            <svg className="vehicle-search-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                                <circle cx="10.8" cy="10.8" r="6.8" />
+                                <path d="m16 16 4.5 4.5" />
                             </svg>
-                            <span>Year, Make &amp; Model</span>
-                        </button>
+                            <input
+                                className="field-input vehicle-search-input"
+                                id="vehicle-search"
+                                type="search"
+                                placeholder="Search by year, make, or model"
+                                value={vehicleSearch}
+                                autoComplete="off"
+                                role="combobox"
+                                aria-autocomplete="list"
+                                aria-expanded={vehicleSuggestions.length > 0}
+                                aria-controls="vehicle-search-results"
+                                onChange={(event) => {
+                                    setVehicleSearch(event.target.value);
+                                    setVehicleSuggestions([]);
+                                    setVehicleData(previous => ({
+                                        ...previous,
+                                        vin: '',
+                                        year: '',
+                                        make: '',
+                                        model: '',
+                                        trim: '',
+                                    }));
+                                    setDecodeResult('none');
+                                }}
+                            />
+                        </div>
+                        <p className="vehicle-search-hint">Try “2020 Toyota Camry” or “Honda Civic”.</p>
+                        {vehicleSearchLoading && <p className="vehicle-search-message" role="status">Finding matching vehicles…</p>}
+                        {vehicleSearchError && <p className="vehicle-search-message vehicle-search-error" role="alert">{vehicleSearchError}</p>}
+                        {!vehicleSearchLoading && !vehicleSearchError && vehicleSearch.trim().length >= 2 && !vehicleSuggestions.length && !isVehicleComplete && (
+                            <p className="vehicle-search-message">No matching vehicles found. Check the year, make, or model and try again.</p>
+                        )}
+                        {vehicleSuggestions.length > 0 && (
+                            <div className="vehicle-search-results" id="vehicle-search-results" role="listbox" aria-label="Matching vehicles">
+                                {vehicleSuggestions.map((option, index) => (
+                                    <button
+                                        className="vehicle-search-option"
+                                        id={`vehicle-option-${index}`}
+                                        key={`${option.model_year}-${option.make}-${option.model}-${option.model_trim}`}
+                                        type="button"
+                                        role="option"
+                                        aria-selected="false"
+                                        onClick={() => handleSelectVehicle(option)}
+                                    >
+                                        <span className="vehicle-search-option-icon" aria-hidden="true">
+                                            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                                                <path d="M3 13.5 5.2 8a2 2 0 0 1 1.8-1.2h10a2 2 0 0 1 1.8 1.2l2.2 5.5v5h-2v-2H5v2H3z" />
+                                                <path d="M3 13.5h18M7 16h.01M17 16h.01" />
+                                            </svg>
+                                        </span>
+                                        <span className="vehicle-search-option-copy">
+                                            <strong>{option.model_year} {option.make} {option.model}</strong>
+                                            <span>{option.model_trim}</span>
+                                        </span>
+                                        <span className="vehicle-search-option-arrow" aria-hidden="true">›</span>
+                                    </button>
+                                ))}
+                            </div>
+                        )}
+                        {isVehicleComplete && (
+                            <div className="vehicle-search-selected" role="status">
+                                <span className="vehicle-search-selected-check" aria-hidden="true">✓</span>
+                                <span><strong>{vehicleData.year} {vehicleData.make} {vehicleData.model}</strong> · {vehicleData.trim}</span>
+                                <button
+                                    type="button"
+                                    onClick={() => {
+                                        setVehicleData(previous => ({ ...previous, year: '', make: '', model: '', trim: '' }));
+                                        setVehicleSearch('');
+                                    }}
+                                >
+                                    Change
+                                </button>
+                            </div>
+                        )}
+                    </div>
+                    <div className="vin-toggle-row">
+                        <span className="vin-toggle-label">{vehicleEntryMode === 'vin' ? 'Prefer to search by vehicle?' : 'Have your VIN handy?'}</span>
                         <button
-                            className={`id-tab ${vehicleEntryMode === 'vin' ? 'is-active' : ''}`}
-                            id="tab-vin"
-                            data-id-tab="vin"
-                            role="tab"
+                            className={`btn-vin-toggle ${vehicleEntryMode === 'vin' ? 'open' : ''}`}
                             type="button"
-                            aria-selected={vehicleEntryMode === 'vin'}
+                            onClick={() => setVehicleEntryMode(mode => mode === 'vin' ? 'ymm' : 'vin')}
+                            aria-expanded={vehicleEntryMode === 'vin'}
                             aria-controls="vin-section"
-                            tabIndex={vehicleEntryMode === 'vin' ? 0 : -1}
-                            onClick={() => setVehicleEntryMode('vin')}
-                            onKeyDown={handleVehicleTabKeyDown}
                         >
-                            <svg className="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                                <path d="M3 5v14M7 5v14M11 5v14M15 5v14M19 5v14" />
-                            </svg>
-                            <span>Enter VIN</span>
-                            <em className="id-tab-badge">Fastest</em>
+                            {vehicleEntryMode === 'vin' ? 'Search vehicle' : 'Use VIN'}
                         </button>
                     </div>
-                    <p className="id-tabs-hint">
-                        Have your VIN handy? Use <strong>Enter VIN</strong> and we'll fill in your vehicle for you.
-                    </p>
 
-                    <div className="vin-section" id="vin-section" role="tabpanel" aria-labelledby="tab-vin">
+                    <div className="vin-section" id="vin-section" role="group" aria-label="VIN entry">
                         <div className="vin-label-row">
                             <label className="field-label" htmlFor="vin-input">VIN Number <span style={{fontWeight:400,textTransform:'none',letterSpacing:0,fontFamily:'var(--font-body)',color:'var(--color-neutral-400)'}}>(auto-fills your vehicle details)</span></label>
                             <button className="vin-where" type="button" onClick={() => setIsVinTooltipOpen(true)}>Where's my VIN?</button>
@@ -573,80 +562,6 @@ const VehiclePage: React.FC<VehiclePageProps> = ({ onCartClick }) => {
                         )}
                     </div>
 
-                    <div className="vin-fields-heading" aria-hidden="true">Your vehicle — please confirm</div>
-                    <div className="field-grid-4" id="ymm-panel" role="group" aria-label="Vehicle details">
-                        <div className="field">
-                            <label className="field-label" htmlFor="sel-year">Year</label>
-                            <div className="select-wrap">
-                                <select
-                                    className={`field-select ${vehicleData.year ? 'has-value' : ''}`}
-                                    id="sel-year"
-                                    value={vehicleData.year}
-                                    onChange={(e) => handleInputChange('year', e.target.value)}
-                                    disabled={loadingYears}
-                                    aria-required="true"
-                                >
-                                    <option value="" disabled>{loadingYears ? 'Loading...' : 'Year'}</option>
-                                    {years.map(y => <option key={y} value={y}>{y}</option>)}
-                                </select>
-                            </div>
-                        </div>
-
-                        <div className="field">
-                            <label className="field-label" htmlFor="sel-make">Make</label>
-                            <div className="select-wrap">
-                                <select
-                                    className={`field-select ${vehicleData.make ? 'has-value' : ''}`}
-                                    id="sel-make"
-                                    value={vehicleData.make}
-                                    onChange={(e) => handleInputChange('make', e.target.value)}
-                                    disabled={!vehicleData.year || loadingMakes}
-                                    aria-required="true"
-                                >
-                                    <option value="" disabled>{loadingMakes ? 'Loading...' : 'Make'}</option>
-                                    {makes.map(m => <option key={m.make} value={m.make}>{m.make}</option>)}
-                                </select>
-                            </div>
-                        </div>
-
-                        <div className={`field ${!vehicleData.make ? 'field-locked' : ''}`}>
-                            <label className="field-label" htmlFor="sel-model">Model</label>
-                            <div className="select-wrap">
-                                <select
-                                    className={`field-select ${vehicleData.model ? 'has-value' : ''}`}
-                                    id="sel-model"
-                                    value={vehicleData.model}
-                                    onChange={(e) => handleInputChange('model', e.target.value)}
-                                    disabled={!vehicleData.make || loadingModels}
-                                    aria-required="true"
-                                >
-                                    <option value="" disabled>{loadingModels ? 'Loading...' : 'Model'}</option>
-                                    {models.map(m => <option key={m.model} value={m.model ?? ""}>{m.model}</option>)}
-                                </select>
-                            </div>
-                        </div>
-
-                        <div className="field">
-                            <label className="field-label" htmlFor="input-trim">Trim</label>
-                            <div className="select-wrap">
-                                <select
-                                    className={`field-select ${vehicleData.trim ? 'has-value' : ''}`}
-                                    id="input-trim"
-                                    value={vehicleData.trim}
-                                    onChange={(e) => handleInputChange('trim', e.target.value)}
-                                    disabled={!vehicleData.model || loadingTrims}
-                                    aria-required="true"
-                                >
-                                    <option value="" disabled>{loadingTrims ? 'Loading...' : 'Trim'}</option>
-                                    {trims.map((trim, idx) => (
-                                        <option key={`${trim.model_trim}-${idx}`} value={trim.model_trim ?? ''}>
-                                            {trim.model_trim}
-                                        </option>
-                                    ))}
-                                </select>
-                            </div>
-                        </div>
-                    </div>
                 </section>
 
                 {/* PANEL 2 — SERVICE LOCATION */}
