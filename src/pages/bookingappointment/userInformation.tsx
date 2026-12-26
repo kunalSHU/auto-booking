@@ -93,18 +93,6 @@ const UserInformation: React.FC<IProps> = (props) => {
                                 {touched.email && errors.email && <span className="form-error">{errors.email}</span>}
                             </div>
 
-                            {/* Additional Notes */}
-                            <div className="form-group">
-                                <label className="form-label" htmlFor="user-notes">Additional Notes <span className="opt">(Optional)</span></label>
-                                <Field
-                                    as="textarea"
-                                    id="user-notes"
-                                    name="additionalNotes"
-                                    rows={3}
-                                    placeholder="e.g. Gate code is #1234, please call on arrival, vehicle is a 2021 Honda Civic..."
-                                    className="form-input"
-                                />
-                            </div>
                         </div>
 
                         {/* 3. Actions Footer Area */}

@@ -56,4 +56,21 @@ describe('ServiceSelectionPage package selection', () => {
 
     expect(mockNavigate).toHaveBeenCalledWith('/booking-appointment');
   });
+
+  it('clears an already selected package when clicked again', async () => {
+    render(
+      <CartProvider>
+        <ServiceSelectionPage />
+      </CartProvider>
+    );
+
+    const bronzePackage = await screen.findByRole('radio', { name: /Bronze Package/ });
+    fireEvent.click(bronzePackage);
+    expect(bronzePackage).toBeChecked();
+
+    fireEvent.click(bronzePackage);
+
+    expect(bronzePackage).not.toBeChecked();
+    expect(screen.getByText('Choose a package or add an individual service to continue.')).toBeInTheDocument();
+  });
 });

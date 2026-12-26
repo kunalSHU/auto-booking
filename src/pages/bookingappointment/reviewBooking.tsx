@@ -12,10 +12,15 @@ interface IProps {
         additionalNotes: string;
         address: string;
     };
+    setUserInformation: (values: any) => void;
     isResheduleOrCancel?: boolean;
     nextToBookingConfirmed: () => void;
     serviceName?: string;
     duration?: string;
+    vehicleName?: string;
+    addressType: 'Home' | 'Work' | 'Other';
+    powerAvailable: boolean;
+    waterAvailable: boolean;
 }
 
 const ReviewBooking: React.FC<IProps> = ({
@@ -23,9 +28,14 @@ const ReviewBooking: React.FC<IProps> = ({
     selectedTime,
     onBack,
     userInformation,
+    setUserInformation,
     nextToBookingConfirmed,
     serviceName = 'Tires (Repair, Replacement & Flat Fix)',
-    duration = '30 minutes'
+    duration = '30 minutes',
+    vehicleName = 'your vehicle',
+    addressType,
+    powerAvailable,
+    waterAvailable,
 }) => {
 
     // Helper: POC review block (tinted card with green uppercase title)
@@ -54,13 +64,22 @@ const ReviewBooking: React.FC<IProps> = ({
                 <div className="review-grid">
                     <DetailField label="Service" value={serviceName} />
                     <DetailField label="Duration" value={duration} />
+                    <DetailField label="Vehicle" value={vehicleName} />
                     <DetailField label="Date" value={selectedDate} />
                     <DetailField label="Time" value={selectedTime || undefined} />
                 </div>
             </ReviewSectionCard>
 
             <ReviewSectionCard title="Service Location" icon={<PinIcon />}>
-                <DetailField label="Address (Home)" value={userInformation.address} />
+                <div className="review-grid">
+                    <DetailField label={`Address (${addressType})`} value={userInformation.address} />
+                    {addressType !== 'Other' && (
+                        <>
+                            <DetailField label="Power outlet" value={powerAvailable ? 'Available' : 'Not available'} />
+                            <DetailField label="Water tap" value={waterAvailable ? 'Available' : 'Not available'} />
+                        </>
+                    )}
+                </div>
             </ReviewSectionCard>
 
             <ReviewSectionCard title="Your Information" icon={<UserIcon />}>
@@ -68,9 +87,32 @@ const ReviewBooking: React.FC<IProps> = ({
                     <DetailField label="Name" value={userInformation.fullName} />
                     <DetailField label="Phone" value={userInformation.phoneNumber} />
                     <DetailField label="Email" value={userInformation.email} />
-                    <DetailField label="Notes" value={userInformation.additionalNotes} />
                 </div>
             </ReviewSectionCard>
+
+            <section className="pro-match-card" aria-labelledby="pro-match-title">
+                <div className="pro-match-icon" aria-hidden="true">✓</div>
+                <div className="pro-match-copy">
+                    <div className="pro-match-eyebrow">Your Pro</div>
+                    <h3 id="pro-match-title">We’ll find the right technician for you</h3>
+                    <p>We’ll match a Pro to your vehicle, services, location, and appointment time.</p>
+                </div>
+                <span className="pro-match-status">Matched after confirmation</span>
+                <div className="pro-note-field">
+                    <label className="form-label" htmlFor="pro-note">Add a note for your Pro <span className="opt">(Optional)</span></label>
+                    <textarea
+                        id="pro-note"
+                        className="form-input"
+                        rows={3}
+                        placeholder="Anything your Pro should know before arriving?"
+                        value={userInformation.additionalNotes}
+                        onChange={event => setUserInformation({
+                            ...userInformation,
+                            additionalNotes: event.target.value,
+                        })}
+                    />
+                </div>
+            </section>
 
             {/* 3. Notification Banner */}
             <div className="alert alert-info">

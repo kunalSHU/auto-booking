@@ -56,20 +56,25 @@ const TimeSelection: React.FC<ITimeSelectionProps> = (props) => {
         return slotDateTime.isBefore(now) || slotDateTime.diff(now, 'hour') < 2;
     };
 
+    const selectedDay = formatDate()?.day();
+    const weekend = selectedDay === 0 || selectedDay === 6;
     const sections = [
+        ...(weekend ? [{
+            label: 'Morning',
+            times: ['11:00 AM'],
+        }] : []),
+        ...(weekend ? [{
+            label: 'Afternoon',
+            times: ['12:00 PM', '1:00 PM', '2:00 PM', '3:00 PM', '4:00 PM', '5:00 PM'],
+        }] : []),
         {
             label: 'Evening',
-            times: [
-                { time: '6:00 PM', disabled: isSlotDisabled('6:00 PM') },
-                { time: '6:30 PM', disabled: isSlotDisabled('6:30 PM') },
-                { time: '7:00 PM', disabled: isSlotDisabled('7:00 PM') },
-                { time: '7:30 PM', disabled: isSlotDisabled('7:30 PM') },
-                { time: '8:00 PM', disabled: isSlotDisabled('8:00 PM') },
-                { time: '8:30 PM', disabled: isSlotDisabled('8:30 PM') },
-                { time: '9:00 PM', disabled: isSlotDisabled('9:00 PM') },
-            ]
-        }
-    ];
+            times: ['6:00 PM', '6:30 PM', '7:00 PM', '7:30 PM', '8:00 PM', '8:30 PM', '9:00 PM'],
+        },
+    ].map(section => ({
+        ...section,
+        times: section.times.map(time => ({ time, disabled: isSlotDisabled(time) })),
+    }));
 
     return (
         <div>
@@ -79,7 +84,7 @@ const TimeSelection: React.FC<ITimeSelectionProps> = (props) => {
             {/* 2. Warning Notice Banner */}
             <div className="weekday-notice" role="note">
                 <WarningIcon />
-                <span>Weekday slots between 10:00 AM and 5:30 PM are temporarily unavailable. Evening and weekend slots are open.</span>
+                <span>Weekday daytime slots are temporarily unavailable. Weekend daytime and evening appointments are available.</span>
             </div>
 
             {/* 3. Time Sections */}
