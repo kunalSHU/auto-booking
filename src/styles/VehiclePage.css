@@ -1086,6 +1086,202 @@
   gap: var(--space-3);
 }
 
+.vehicle-page-container .vehicle-search-block {
+  position: relative;
+}
+
+.vehicle-page-container .vehicle-search-block > .field-label {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 13px;
+  letter-spacing: .02em;
+  text-transform: none;
+}
+
+.vehicle-page-container .vehicle-search-wrap {
+  position: relative;
+}
+
+.vehicle-page-container .vehicle-search-icon {
+  position: absolute;
+  z-index: 1;
+  left: 18px;
+  top: 50%;
+  width: 20px;
+  height: 20px;
+  color: var(--color-brand-primary);
+  transform: translateY(-50%);
+  pointer-events: none;
+}
+
+.vehicle-page-container .vehicle-search-input {
+  height: 58px;
+  padding-left: 52px;
+  border-radius: 12px;
+  font-size: 16px;
+  background: #fff;
+}
+
+.vehicle-page-container .vehicle-search-hint,
+.vehicle-page-container .vehicle-search-message {
+  margin: 8px 0 0;
+  color: var(--color-neutral-400);
+  font-size: 13px;
+}
+
+.vehicle-page-container .vehicle-search-error {
+  color: var(--color-error);
+}
+
+.vehicle-page-container .vehicle-search-results {
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+  overflow: hidden;
+  border: 1px solid var(--color-neutral-600);
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 10px 24px rgba(20, 32, 12, .09);
+}
+
+.vehicle-page-container .vehicle-search-option {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 68px;
+  padding: 12px 16px;
+  border: 0;
+  border-bottom: 1px solid var(--color-neutral-700);
+  background: #fff;
+  color: var(--color-neutral-100);
+  text-align: left;
+  cursor: pointer;
+  transition: background .15s ease;
+}
+
+.vehicle-page-container .vehicle-search-option:last-child {
+  border-bottom: 0;
+}
+
+.vehicle-page-container .vehicle-search-option:hover,
+.vehicle-page-container .vehicle-search-option:focus-visible {
+  outline: none;
+  background: #f4f9ec;
+}
+
+.vehicle-page-container .vehicle-search-option-icon {
+  display: grid;
+  width: 40px;
+  height: 40px;
+  flex: 0 0 40px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-brand-primary-bg);
+  color: var(--color-brand-primary);
+}
+
+.vehicle-page-container .vehicle-search-option-icon svg {
+  width: 22px;
+  height: 22px;
+}
+
+.vehicle-page-container .vehicle-search-option-copy {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.vehicle-page-container .vehicle-search-option-copy strong {
+  overflow: hidden;
+  font-size: 14px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.vehicle-page-container .vehicle-search-option-copy > span {
+  color: var(--color-neutral-400);
+  font-size: 12px;
+}
+
+.vehicle-page-container .vehicle-search-option-arrow {
+  color: var(--color-brand-primary);
+  font-size: 25px;
+}
+
+.vehicle-page-container .vehicle-search-selected {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+  padding: 12px 14px;
+  border: 1px solid rgba(74, 124, 16, .22);
+  border-radius: 10px;
+  background: #f4f9ec;
+  color: var(--color-neutral-200);
+  font-size: 13px;
+}
+
+.vehicle-page-container .vehicle-search-selected-check {
+  display: grid;
+  width: 24px;
+  height: 24px;
+  flex: 0 0 24px;
+  place-items: center;
+  border-radius: 50%;
+  background: var(--color-brand-primary);
+  color: #fff;
+  font-weight: 700;
+}
+
+.vehicle-page-container .vehicle-search-selected > span:nth-child(2) {
+  min-width: 0;
+  flex: 1;
+}
+
+.vehicle-page-container .vehicle-search-selected button {
+  padding: 4px 0 4px 8px;
+  border: 0;
+  background: transparent;
+  color: var(--color-brand-primary);
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.vehicle-page-container .vin-toggle-row {
+  margin-top: 22px;
+}
+
+.vehicle-page-container .vin-toggle-label {
+  color: var(--color-neutral-200);
+}
+
+.vehicle-page-container #vehicle-panel.mode-vin .vehicle-search-block {
+  display: none;
+}
+
+.vehicle-page-container #vehicle-panel.mode-vin .vin-section {
+  margin-top: 18px;
+}
+
+@media (max-width: 600px) {
+  .vehicle-page-container .vehicle-search-input {
+    height: 54px;
+  }
+
+  .vehicle-page-container .vehicle-search-option {
+    min-height: 62px;
+    gap: 10px;
+    padding: 10px 12px;
+  }
+
+  .vehicle-page-container .vehicle-search-selected {
+    align-items: flex-start;
+  }
+}
+
 .vehicle-page-container .nav-back,
 .vehicle-page-container .page-subtitle,
 .vehicle-page-container .id-tabs-hint,

@@ -22,11 +22,11 @@ const makeCartItem = (overrides: Partial<CartItem> = {}): CartItem => ({
   ...overrides,
 });
 
-const renderCart = (item: CartItem) => {
+const renderCart = (item: CartItem, onCheckout = jest.fn()) => {
   localStorage.setItem('cart', JSON.stringify([item]));
   return render(
     <CartProvider>
-      <CartSidebar isOpen onClose={jest.fn()} />
+      <CartSidebar isOpen onClose={jest.fn()} onCheckout={onCheckout} />
     </CartProvider>
   );
 };
@@ -67,6 +67,15 @@ describe('CartSidebar service removal', () => {
 
     expect(screen.getByText('Silver')).toBeInTheDocument();
     expect(screen.getAllByText('$159.95')).toHaveLength(2);
+  });
+
+  it('continues to scheduling from the cart', () => {
+    const onCheckout = jest.fn();
+    renderCart(makeCartItem(), onCheckout);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Next: Schedule' }));
+
+    expect(onCheckout).toHaveBeenCalledTimes(1);
   });
 
   it('positions the panel between the sticky page header and footer', () => {
