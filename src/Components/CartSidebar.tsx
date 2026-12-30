@@ -111,6 +111,7 @@ const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose, onCheckout }
             <div className="cart-items">
               {Object.entries(groupedByVehicle).map(([vehicleKey, vehicleItems]) => {
                 const vehicle = vehicleItems[0].vehicle;
+                const vehicleImage = vehicleItems.find(item => item.imageBase64)?.imageBase64;
                 return (
                   <div key={vehicleKey} className="cart-vehicle-group">
                     <div className="vehicle-header">
@@ -124,9 +125,9 @@ const CartSidebar: React.FC<CartSidebarProps> = ({ isOpen, onClose, onCheckout }
                           </p>
                         )}
                       </div>
-                      {vehicleItems[0].imageBase64 && (
+                      {vehicleImage && (
                         <img
-                          src={vehicleItems[0].imageBase64}
+                          src={vehicleImage}
                           alt={`${vehicle.year} ${vehicle.make} ${vehicle.model}`}
                           className="vehicle-thumbnail"
                         />

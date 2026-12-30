@@ -223,7 +223,7 @@ const ServiceSelectionPage: React.FC = () => {
       updateCartItem(existingItem.id, {
         ...existingItem,
         vehicle: { ...existingItem.vehicle, color: selected.color },
-        imageBase64: selectedImage,
+        imageBase64: selectedImage || existingItem.imageBase64,
       });
     }
     setIsVehiclePickerOpen(false);
@@ -306,6 +306,7 @@ const ServiceSelectionPage: React.FC = () => {
         title: modalSvc.name,
         price: estimates[modalSvc.name] || modalSvc.price || 'Contact us',
         desc: modalSvc.desc,
+        category: modalSvc.cat,
         answers
       };
 
@@ -314,6 +315,7 @@ const ServiceSelectionPage: React.FC = () => {
         const updatedServices = cartServices.map(s => s.title === modalSvc.name ? newService : s);
         const newItem: CartItem = {
           ...vehicleCartItem!,
+          imageBase64: vehicleCartItem!.imageBase64 || selectedVehicleImage || null,
           services: updatedServices
         };
         updateCartItem(vehicleCartItem!.id, newItem);
@@ -324,11 +326,12 @@ const ServiceSelectionPage: React.FC = () => {
           ...(vehicleCartItem || {
             id: '',
             vehicle,
-            imageBase64,
+            imageBase64: selectedVehicleImage || null,
             packageName: null,
             services: [],
             totalPrice: 0
           }),
+          imageBase64: vehicleCartItem?.imageBase64 || selectedVehicleImage || null,
           services: [...existingServices, newService]
         };
         if (vehicleCartItem) {
@@ -363,12 +366,13 @@ const ServiceSelectionPage: React.FC = () => {
           ...(vehicleCartItem || {
             id: '',
             vehicle,
-            imageBase64,
+            imageBase64: selectedVehicleImage || null,
             packageName: null,
             services: [],
             totalPrice: 0
           }),
-          services: [...cartServices, { title: svc.name, price: estimates[svc.name] || 'Contact us', desc: svc.desc }]
+          imageBase64: vehicleCartItem?.imageBase64 || selectedVehicleImage || null,
+          services: [...cartServices, { title: svc.name, price: estimates[svc.name] || 'Contact us', desc: svc.desc, category: svc.cat }]
         };
         if (vehicleCartItem) {
           updateCartItem(vehicleCartItem.id, newItem);

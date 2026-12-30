@@ -83,6 +83,10 @@ const BookingAppointment: React.FC = () => {
         ...(selectedVehicleCartItem?.packageName ? [`${selectedVehicleCartItem.packageName} Package`] : []),
         ...(selectedVehicleCartItem?.services || []).map((service) => service.title),
     ];
+    const hasDetailingService = (selectedVehicleCartItem?.services || []).some((service) =>
+        service.category?.toLowerCase().includes('detail') ||
+        /\bdetail(?:ing)?\b/i.test(service.title)
+    );
     const selectedVehicleImage = selectedVehicleCartItem?.imageBase64 || selectedVehicle?.imageBase64 || null;
     const serviceSummary = selectedServices.length > 0 ? selectedServices.join(', ') : 'No services selected';
     const vehicleName = selectedVehicle
@@ -98,6 +102,13 @@ const BookingAppointment: React.FC = () => {
             setSelectedVehicle(selectedVehicle);
         }   
     }, [storedVehicle]);
+
+    useEffect(() => {
+        if (!hasDetailingService) {
+            setPowerAvailable(false);
+            setWaterAvailable(false);
+        }
+    }, [hasDetailingService]);
 
     // // Require a selected vehicle before the appointment flow.
     if (!storedVehicle || storedVehicle === "") {
@@ -208,6 +219,7 @@ const BookingAppointment: React.FC = () => {
                                             selectedDate={selectedDate?.format('dddd, MMMM D, YYYY')}
                                             addressType={addressType}
                                             setAddressType={setAddressType}
+                                            hasDetailingService={hasDetailingService}
                                             powerAvailable={powerAvailable}
                                             setPowerAvailable={setPowerAvailable}
                                             waterAvailable={waterAvailable}
@@ -258,13 +270,14 @@ const BookingAppointment: React.FC = () => {
                                             selectedDate={selectedDate?.format('dddd, MMMM D, YYYY')}
                                             selectedTime={selectedTime}
                                             addressType={addressType}
+                                            hasDetailingService={hasDetailingService}
                                             powerAvailable={powerAvailable}
                                             waterAvailable={waterAvailable}
                                             serviceName={serviceSummary}
                                             vehicleName={vehicleName}
                                         />
                                     )}
-                                    {activeStep === 4 && <BookingConfirmed activeStep={activeStep} resetStepper={resetStepper} selectedDate={selectedDate?.format('dddd, MMMM D, YYYY')} notes={userInformation.additionalNotes} selectedTime={selectedTime} email={userInformation.email} address={userInformation.address} phoneNumber={userInformation.phoneNumber} customerName={userInformation.fullName} selectedVehicle={selectedVehicle} addressType={addressType} powerAvailable={powerAvailable} waterAvailable={waterAvailable} />}
+                                    {activeStep === 4 && <BookingConfirmed activeStep={activeStep} resetStepper={resetStepper} selectedDate={selectedDate?.format('dddd, MMMM D, YYYY')} notes={userInformation.additionalNotes} selectedTime={selectedTime} email={userInformation.email} address={userInformation.address} phoneNumber={userInformation.phoneNumber} customerName={userInformation.fullName} selectedVehicle={selectedVehicle} addressType={addressType} hasDetailingService={hasDetailingService} powerAvailable={powerAvailable} waterAvailable={waterAvailable} />}
                                 </div>
                             )}
                         </div>
@@ -281,6 +294,7 @@ const BookingAppointment: React.FC = () => {
                             selectedContact={userInformation.email}
                             location={userInformation.address}
                             locationType={addressType}
+                            hasDetailingService={hasDetailingService}
                             powerAvailable={powerAvailable}
                             waterAvailable={waterAvailable}
                         />

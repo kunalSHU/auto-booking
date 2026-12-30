@@ -123,10 +123,10 @@
 }
 
 .cart-sidebar .vehicle-thumbnail {
-  width: 60px;
-  height: 45px;
-  border-radius: 4px;
-  object-fit: cover;
+  width: 112px;
+  height: 70px;
+  border-radius: 6px;
+  object-fit: contain;
   background: white;
 }
 
@@ -369,8 +369,8 @@
 }
 
 .cart-sidebar .vehicle-thumbnail {
-  width: 76px;
-  height: 54px;
+  width: 100px;
+  height: 64px;
   border-radius: 8px;
   background: #f1f5ec;
 }

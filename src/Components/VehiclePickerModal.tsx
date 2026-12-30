@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import apiClient from '../apiServer/api';
 import '../styles/VehiclePickerModal.css';
 
@@ -30,6 +30,10 @@ interface VehicleLookupResponse {
   imageBase64: string | null;
 }
 
+interface VehicleImageResponse {
+  imageBase64: string | null;
+}
+
 interface VehiclePickerModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -53,25 +57,9 @@ const VehiclePickerModal: React.FC<VehiclePickerModalProps> = ({ isOpen, onClose
   const [step, setStep] = useState<'search' | 'color'>('search');
   const [searching, setSearching] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [previewImage, setPreviewImage] = useState<string | null>(null);
   const [previewFailed, setPreviewFailed] = useState(false);
   const [error, setError] = useState('');
-
-  const previewUrl = useMemo(() => {
-    if (!selectedVehicle) return '';
-    const params = new URLSearchParams({
-      customer: 'pandahub-ca',
-      make: selectedVehicle.make,
-      modelFamily: selectedVehicle.model,
-      modelYear: String(selectedVehicle.model_year),
-      trim: selectedVehicle.model_trim,
-      angle: '28',
-      zoomLevel: '30',
-      width: '800',
-      countryCode: 'us',
-      paintdescription: selectedColor,
-    });
-    return `https://cdn.imagin.studio/getImage?${params.toString()}`;
-  }, [selectedVehicle, selectedColor]);
 
   useEffect(() => {
     if (!isOpen) return undefined;
@@ -134,8 +122,31 @@ const VehiclePickerModal: React.FC<VehiclePickerModalProps> = ({ isOpen, onClose
   }, [isOpen, query, step]);
 
   useEffect(() => {
+    if (!selectedVehicle || step !== 'color') return undefined;
+
+    let active = true;
     setPreviewFailed(false);
-  }, [previewUrl]);
+    setPreviewImage(null);
+    apiClient.post<VehicleImageResponse>('/api/vehicle/image', {
+      make: selectedVehicle.make,
+      model: selectedVehicle.model,
+      trim: selectedVehicle.model_trim,
+      year: selectedVehicle.model_year,
+      color: selectedColor,
+    }).then(response => {
+      if (!response.data || typeof response.data.imageBase64 !== 'string') {
+        throw new Error('Vehicle image response did not contain an image');
+      }
+      if (active) setPreviewImage(response.data.imageBase64);
+    }).catch(previewError => {
+      console.error('Vehicle preview image failed:', previewError);
+      if (active) setPreviewFailed(true);
+    });
+
+    return () => {
+      active = false;
+    };
+  }, [selectedVehicle, selectedColor, step]);
 
   const handleAddCar = async () => {
     if (!selectedVehicle) return;
@@ -254,8 +265,11 @@ const VehiclePickerModal: React.FC<VehiclePickerModalProps> = ({ isOpen, onClose
         ) : selectedVehicle ? (
           <div className="vehicle-picker-color-stage">
             <div className="vehicle-picker-preview">
-              {previewFailed ? (
-                <div className="vehicle-picker-preview-fallback" aria-label="Vehicle preview unavailable">
+              {!previewImage || previewFailed ? (
+                <div
+                  className="vehicle-picker-preview-fallback"
+                  aria-label={previewFailed ? 'Vehicle preview unavailable' : 'Loading vehicle preview'}
+                >
                   <svg viewBox="0 0 120 64" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                     <path d="m9 40 6-17a7 7 0 0 1 7-5h67a7 7 0 0 1 7 5l6 17v12H9z" />
                     <path d="M18 37h84M28 52a8 8 0 1 0 16 0m32 0a8 8 0 1 0 16 0" />
@@ -263,9 +277,11 @@ const VehiclePickerModal: React.FC<VehiclePickerModalProps> = ({ isOpen, onClose
                 </div>
               ) : (
                 <img
-                  src={previewUrl}
+                  src={previewImage}
                   alt={`${selectedVehicle.model_year} ${selectedVehicle.make} ${selectedVehicle.model} in ${selectedColor}`}
-                  onError={() => setPreviewFailed(true)}
+                  onError={() => {
+                    if (previewImage) setPreviewFailed(true);
+                  }}
                 />
               )}
             </div>

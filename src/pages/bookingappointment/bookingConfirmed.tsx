@@ -14,6 +14,7 @@ interface IProps {
     address: string;
     notes: string;
     addressType: 'Home' | 'Work' | 'Other';
+    hasDetailingService?: boolean;
     powerAvailable: boolean;
     waterAvailable: boolean;
     resetStepper: () => void;
@@ -110,8 +111,8 @@ const BookingConfirmed: React.FC<IProps> = (props) => {
         const appointmentNotes = [
             props.notes,
             `Service location type: ${props.addressType}`,
-            props.addressType !== 'Other' ? `Power outlet available: ${props.powerAvailable ? 'Yes' : 'No'}` : '',
-            props.addressType !== 'Other' ? `Water tap available: ${props.waterAvailable ? 'Yes' : 'No'}` : '',
+            props.hasDetailingService && props.addressType !== 'Other' ? `Power outlet available: ${props.powerAvailable ? 'Yes' : 'No'}` : '',
+            props.hasDetailingService && props.addressType !== 'Other' ? `Water tap available: ${props.waterAvailable ? 'Yes' : 'No'}` : '',
         ].filter(Boolean).join('\n');
         const commonPayload = {
             pii: {
@@ -155,6 +156,7 @@ const BookingConfirmed: React.FC<IProps> = (props) => {
         props.address,
         props.notes,
         props.addressType,
+        props.hasDetailingService,
         props.powerAvailable,
         props.waterAvailable,
         props.selectedVehicle,

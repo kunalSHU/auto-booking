@@ -78,6 +78,27 @@ describe('CartSidebar service removal', () => {
     expect(onCheckout).toHaveBeenCalledTimes(1);
   });
 
+  it('shows the vehicle image when it is stored on another item for the same vehicle', () => {
+    const itemWithoutImage = makeCartItem({ imageBase64: null });
+    const itemWithImage = makeCartItem({
+      id: 'cart-item-2',
+      imageBase64: 'data:image/jpeg;base64,vehicle',
+      services: [{ title: 'Tire Rotation', price: '$39', desc: 'Rotate tires' }],
+    });
+    localStorage.setItem('cart', JSON.stringify([itemWithoutImage, itemWithImage]));
+
+    render(
+      <CartProvider>
+        <CartSidebar isOpen onClose={jest.fn()} />
+      </CartProvider>
+    );
+
+    expect(screen.getByRole('img', { name: '2019 Honda Civic' })).toHaveAttribute(
+      'src',
+      'data:image/jpeg;base64,vehicle'
+    );
+  });
+
   it('positions the panel between the sticky page header and footer', () => {
     const page = document.createElement('div');
     page.className = 'vehicle-page-container';

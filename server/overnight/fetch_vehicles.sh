@@ -26,6 +26,7 @@ import json
 import sys
 import os
 import time
+import urllib.parse
 import urllib.request
 from urllib.error import HTTPError
 
@@ -49,31 +50,37 @@ def fetch_data(url):
         time.sleep(1)
     return None
 
+def build_url(endpoint, **params):
+    return f"{API_BASE}/{endpoint}?{urllib.parse.urlencode(params)}"
+
 def main():
     # Iterate through years
     for year in range(END_YEAR, START_YEAR - 1, -1):
         print(f"-> Processing Year: {year}", file=sys.stderr)
-        makes_data = fetch_data(f"{API_BASE}/makes?year={year}")
+        makes_data = fetch_data(build_url("makes", year=year))
         if not makes_data or 'makes' not in makes_data:
             continue
             
         for make in makes_data['makes']:
             print(f"   -> {year} {make}", file=sys.stderr)
-            models_data = fetch_data(f"{API_BASE}/models?year={year}&make={make.replace(' ', '%20')}")
+            models_data = fetch_data(build_url("models", year=year, make=make))
             if not models_data or 'models' not in models_data:
                 continue
                 
             for model in models_data['models']:
-                safe_model_url = str(model).replace(' ', '%20')
-                trims_data = fetch_data(f"{API_BASE}/trims-copy?year={year}&make={make.replace(' ', '%20')}&model={safe_model_url}")
-                
-                # Use a default empty trim if none found
+                trims_data = fetch_data(build_url("trims-copy", year=year, make=make, model=model))
                 trims = trims_data.get('trims', []) if trims_data else []
-                if not trims:
-                    trims = ['']
-                
-                for trim in trims:
-                    trim_name = trim if isinstance(trim, str) else trim.get('model_trim', '')
+                trim_names = [
+                    trim.strip() if isinstance(trim, str) else str(trim.get('model_trim') or '').strip()
+                    for trim in trims
+                    if isinstance(trim, (str, dict))
+                ]
+                trim_names = list(dict.fromkeys(trim for trim in trim_names if trim))
+                if not trim_names:
+                    print(f"   !! No trim data for {year} {make} {model}; skipping rather than inserting a blank trim.", file=sys.stderr)
+                    continue
+
+                for trim_name in trim_names:
                     # Escape single quotes for SQL
                     safe_make = str(make).replace("'", "''")
                     safe_model = str(model).replace("'", "''")

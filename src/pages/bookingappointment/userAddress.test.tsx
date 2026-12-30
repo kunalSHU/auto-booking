@@ -27,6 +27,7 @@ describe('UserAddress booking stage', () => {
         setUserInformation={setUserInformation}
         addressType="Home"
         setAddressType={setAddressType}
+        hasDetailingService
         powerAvailable={false}
         setPowerAvailable={setPowerAvailable}
         waterAvailable={false}
@@ -51,5 +52,33 @@ describe('UserAddress booking stage', () => {
       address: 'Steeles Avenue, Halton Hills, ON, Canada',
     }));
     expect(handleNext).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides site utilities when no detailing service is selected', () => {
+    render(
+      <UserAddress
+        handleBack={jest.fn()}
+        handleNext={jest.fn()}
+        selectedDate={undefined}
+        userInformation={{
+          fullName: '',
+          email: '',
+          phoneNumber: '',
+          address: '',
+          additionalNotes: '',
+        }}
+        setUserInformation={jest.fn()}
+        addressType="Home"
+        setAddressType={jest.fn()}
+        hasDetailingService={false}
+        powerAvailable={false}
+        setPowerAvailable={jest.fn()}
+        waterAvailable={false}
+        setWaterAvailable={jest.fn()}
+      />
+    );
+
+    expect(screen.queryByRole('switch', { name: 'Power outlet' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('switch', { name: 'Water tap' })).not.toBeInTheDocument();
   });
 });

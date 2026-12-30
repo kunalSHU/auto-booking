@@ -47,7 +47,19 @@ describe('VehiclePickerModal', () => {
     fireEvent.click(await screen.findByRole('button', { name: /2020 Honda Civic Sport/ }));
     fireEvent.click(screen.getByRole('button', { name: 'Select Blue' }));
 
-    expect(screen.getByRole('img', { name: /2020 Honda Civic in blue/i })).toHaveAttribute('src', expect.stringContaining('paintdescription=blue'));
+    await waitFor(() => {
+      expect(mockedApiClient.post).toHaveBeenCalledWith('/api/vehicle/image', {
+        make: 'Honda',
+        model: 'Civic',
+        trim: 'Sport',
+        year: 2020,
+        color: 'blue',
+      });
+    });
+    expect(await screen.findByRole('img', { name: /2020 Honda Civic in blue/i })).toHaveAttribute(
+      'src',
+      'data:image/jpeg;base64,preview'
+    );
 
     fireEvent.click(screen.getByRole('button', { name: 'Add Car' }));
 

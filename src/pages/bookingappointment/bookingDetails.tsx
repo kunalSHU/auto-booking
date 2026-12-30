@@ -10,6 +10,7 @@ interface BookingDetailsProps {
   selectedTime?: string | null;
   selectedContact?: string | null;
   locationType?: 'Home' | 'Work' | 'Other';
+  hasDetailingService?: boolean;
   powerAvailable?: boolean;
   waterAvailable?: boolean;
 }
@@ -22,6 +23,7 @@ const BookingDetails: React.FC<BookingDetailsProps> = ({
   selectedTime = null,
   selectedContact = null,
   locationType,
+  hasDetailingService = false,
   powerAvailable,
   waterAvailable,
 }) => {
@@ -48,7 +50,7 @@ const BookingDetails: React.FC<BookingDetailsProps> = ({
     { label: 'Time', value: selectedTime, placeholder: 'Not selected yet' },
     { label: 'Location', value: location, placeholder: 'Not entered yet' },
     ...(locationType ? [{ label: 'Service type', value: locationType, placeholder: 'Not selected yet' }] : []),
-    ...(locationType && locationType !== 'Other' ? [
+    ...(hasDetailingService && locationType && locationType !== 'Other' ? [
       { label: 'Power outlet', value: powerAvailable ? 'Available' : 'Not available', placeholder: '' },
       { label: 'Water tap', value: waterAvailable ? 'Available' : 'Not available', placeholder: '' },
     ] : []),

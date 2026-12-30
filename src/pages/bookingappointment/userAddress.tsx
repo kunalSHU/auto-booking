@@ -16,6 +16,7 @@ interface IProps {
   setUserInformation: (values: any) => void;
   addressType: 'Home' | 'Work' | 'Other';
   setAddressType: (value: 'Home' | 'Work' | 'Other') => void;
+  hasDetailingService: boolean;
   powerAvailable: boolean;
   setPowerAvailable: (value: boolean) => void;
   waterAvailable: boolean;
@@ -170,7 +171,7 @@ const UserAddress: React.FC<IProps> = (props) => {
         <span className="form-hint">Enter your complete street address including city and postal code</span>
       </div>
 
-      {props.addressType !== 'Other' && (
+      {props.hasDetailingService && props.addressType !== 'Other' && (
         <fieldset className="site-utilities" aria-labelledby="site-utilities-title">
           <legend id="site-utilities-title">Can you provide these on site?</legend>
           <p>Your answers help us prepare for your appointment.</p>

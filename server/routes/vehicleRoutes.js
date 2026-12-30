@@ -14,6 +14,15 @@ const fetchWithTimeout = (url, options = {}, timeoutMs = 20000) => {
   ]);
 };
 
+const getVehicleImage = async ({ make, model, trim, year, color }) => {
+  const imageUrl = `https://cdn.imagin.studio/getImage?customer=pandahub-ca&make=${encodeURIComponent(make)}&modelFamily=${encodeURIComponent(model)}&modelYear=${year}&trim=${encodeURIComponent(trim)}&angle=28&zoomLevel=30&width=800&countryCode=us&paintdescription=${encodeURIComponent(color)}`;
+  const imageResponse = await fetchWithTimeout(imageUrl);
+  if (!imageResponse.ok) return null;
+
+  const imageBuffer = Buffer.from(await imageResponse.arrayBuffer());
+  return `data:image/jpeg;base64,${imageBuffer.toString('base64')}`;
+};
+
 router.get('/search', async (req, res) => {
   const query = typeof req.query.q === 'string' ? req.query.q.trim() : '';
   const terms = query.split(/\s+/).filter(Boolean);
@@ -35,7 +44,7 @@ router.get('/search', async (req, res) => {
          AND NULLIF(BTRIM(trim), '') IS NOT NULL
          AND ${conditions}
        ORDER BY year DESC, make, model, model_trim
-       LIMIT 12`,
+       LIMIT 50`,
       terms.map(term => `%${term}%`)
     );
 
@@ -46,6 +55,39 @@ router.get('/search', async (req, res) => {
   } catch (error) {
     console.error('Error searching vehicles:', error);
     return res.status(500).json({ error: 'Failed to search vehicles' });
+  }
+});
+
+router.post('/image', async (req, res, next) => {
+  const { make, model, trim = '', year, color = 'white' } = req.body || {};
+  const modelYear = Number(year);
+
+  if (
+    typeof make !== 'string' || !make.trim() ||
+    typeof model !== 'string' || !model.trim() ||
+    typeof trim !== 'string' ||
+    !Number.isInteger(modelYear) || modelYear < 1886
+  ) {
+    return res.status(400).json({ error: 'A valid make, model, year, and trim are required' });
+  }
+
+  const supportedPaints = new Set(['white', 'black', 'silver', 'gray', 'blue', 'red']);
+  const paintDescription = typeof color === 'string' && supportedPaints.has(color.toLowerCase())
+    ? color.toLowerCase()
+    : 'white';
+
+  try {
+    const imageBase64 = await getVehicleImage({
+      make: make.trim(),
+      model: model.trim(),
+      trim: trim.trim(),
+      year: modelYear,
+      color: paintDescription,
+    });
+    return res.json({ imageBase64 });
+  } catch (error) {
+    console.error('Failed to fetch vehicle preview image:', error);
+    return next(error);
   }
 });
 
@@ -209,17 +251,12 @@ router.post("/", async (req, res, next) => {
     }
 
 
-    // Construct the car image URL with proper encoding for special characters and spaces
-    const imageUrl = `https://cdn.imagin.studio/getImage?customer=pandahub-ca&make=${encodeURIComponent(vehicleDetails.make)}&modelFamily=${encodeURIComponent(vehicleDetails.model)}&modelYear=${vehicleDetails.year}&trim=${encodeURIComponent(vehicleDetails.trim)}&angle=28&zoomLevel=30&width=500&countryCode=us&paintdescription=${encodeURIComponent(vehicleDetails.color)}`;
-
-    // Fetch the actual image and convert to base64
     let imageBase64 = null;
     try {
-      const imageResponse = await fetchWithTimeout(imageUrl);
-      if (imageResponse.ok) {
-        const imageBuffer = Buffer.from(await imageResponse.arrayBuffer());
-        imageBase64 = `data:image/jpeg;base64,${imageBuffer.toString('base64')}`;
-      }
+      imageBase64 = await getVehicleImage({
+        ...vehicleDetails,
+        year: vehicleDetails.year,
+      });
     } catch (imgErr) {
       console.warn('Failed to fetch image from Imagin Studio:', imgErr.message);
     }

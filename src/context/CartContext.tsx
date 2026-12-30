@@ -14,6 +14,7 @@ export interface CartService {
   title: string;
   price: string;
   desc: string;
+  category?: string;
   answers?: { question: string; answer: string }[];
 }
 

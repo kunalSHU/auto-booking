@@ -19,6 +19,7 @@ interface IProps {
     duration?: string;
     vehicleName?: string;
     addressType: 'Home' | 'Work' | 'Other';
+    hasDetailingService: boolean;
     powerAvailable: boolean;
     waterAvailable: boolean;
 }
@@ -34,6 +35,7 @@ const ReviewBooking: React.FC<IProps> = ({
     duration = '30 minutes',
     vehicleName = 'your vehicle',
     addressType,
+    hasDetailingService,
     powerAvailable,
     waterAvailable,
 }) => {
@@ -73,7 +75,7 @@ const ReviewBooking: React.FC<IProps> = ({
             <ReviewSectionCard title="Service Location" icon={<PinIcon />}>
                 <div className="review-grid">
                     <DetailField label={`Address (${addressType})`} value={userInformation.address} />
-                    {addressType !== 'Other' && (
+                    {hasDetailingService && addressType !== 'Other' && (
                         <>
                             <DetailField label="Power outlet" value={powerAvailable ? 'Available' : 'Not available'} />
                             <DetailField label="Water tap" value={waterAvailable ? 'Available' : 'Not available'} />
